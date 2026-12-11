@@ -43,22 +43,33 @@ export default async function AppLayout({
 
   return (
     <div className="min-h-screen bg-background text-white">
+      {/* Keyboard accessibility: allow jumping directly past navigation */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-accent focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-accent-foreground focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       {/* Desktop keyboard shortcut listener ("N" to add a wish) */}
       <KeyboardShortcuts />
 
-      {/* Desktop fixed left sidebar (visible at 768px and above) */}
+      {/* Tablet & desktop fixed left sidebar (224px on tablet md, 256px on desktop lg) */}
       <Sidebar
         name={displayName}
         email={user.email ?? ""}
         avatarUrl={avatarUrl}
       />
 
-      {/* Main content area: offset by sidebar on desktop, bottom padding for floating tab bar on mobile */}
-      <div className="min-h-screen pb-28 md:pb-10 md:pl-64">
-        <div className="mx-auto w-full max-w-7xl md:px-6 md:pt-6">
+      {/* Main content area: balanced offset on tablet (md:pl-56) and desktop (lg:pl-64) */}
+      <main
+        id="main-content"
+        className="min-h-screen pb-28 md:pb-10 md:pl-56 lg:pl-64"
+      >
+        <div className="mx-auto w-full max-w-7xl md:px-5 md:pt-5 lg:px-6 lg:pt-6">
           {children}
         </div>
-      </div>
+      </main>
 
       {/* Mobile floating bottom tab bar (visible below 768px) */}
       <BottomTabBar />

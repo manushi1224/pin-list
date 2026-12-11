@@ -552,8 +552,8 @@ export default function WishListClient({
 
       {/* Subtle hint when drag-to-reorder is active */}
       {isDragEnabled && visibleWishes.length > 1 && (
-        <p className="flex items-center gap-1.5 text-xs text-zinc-500">
-          <GripVertical className="h-3.5 w-3.5 text-zinc-500" />
+        <p className="flex items-center gap-1.5 text-xs text-zinc-400">
+          <GripVertical className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
           <span>
             Tip: Drag the handle on a card to reorder wishes within the same
             priority.
@@ -584,7 +584,7 @@ export default function WishListClient({
               aria-label={
                 activeStatus === "wanted" ? "Wanted wishes" : "Fulfilled wishes"
               }
-              className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4"
+              className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
             >
               {visibleWishes.map((wish) => (
                 <SortableWishCard

@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Heart, PlusCircle, Share2, Settings, LogOut } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import InstallAppButton from "@/components/pwa/InstallAppButton";
 
 interface SidebarProps {
   name: string;
@@ -56,10 +57,10 @@ export default function Sidebar({ name, email, avatarUrl }: SidebarProps) {
   return (
     <aside
       aria-label="Primary navigation"
-      className="hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:flex md:w-64 md:flex-col md:border-r md:border-border md:bg-card"
+      className="hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:flex md:w-56 md:flex-col md:border-r md:border-border md:bg-card lg:w-64"
     >
       {/* Top logo */}
-      <div className="px-6 pt-7 pb-6">
+      <div className="px-4 pt-6 pb-5 lg:px-6 lg:pt-7 lg:pb-6">
         <Link href="/list" className="inline-flex items-center gap-3 group">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-header-gradient font-display text-xl text-white shadow-md">
             W
@@ -109,8 +110,13 @@ export default function Sidebar({ name, email, avatarUrl }: SidebarProps) {
         })}
       </nav>
 
+      {/* Optional PWA Install CTA (only shown when browser supports install) */}
+      <div className="px-3 pb-3">
+        <InstallAppButton variant="sidebar" />
+      </div>
+
       {/* Bottom user profile card + logout button */}
-      <div className="border-t border-border p-4">
+      <div className="border-t border-border p-3 lg:p-4">
         <div className="flex items-center gap-3 rounded-2xl bg-background/70 p-2.5">
           {showAvatarImage ? (
             // eslint-disable-next-line @next/next/no-img-element

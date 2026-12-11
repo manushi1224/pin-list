@@ -21,6 +21,7 @@
 - **Backend & Auth:** Supabase (`@supabase/supabase-js`, `@supabase/ssr`) — PostgreSQL with RLS, Auth (Google OAuth / Email), and Storage
 - **Forms & Validation:** `react-hook-form`, `@hookform/resolvers`, `zod` (`v4`)
 - **UI & Feedback:** `lucide-react` icons, `sonner` toasts, `@dnd-kit/core` + `@dnd-kit/sortable` + `@dnd-kit/utilities` (drag-to-reorder), `next/font/google` (`Anton` display font, `Inter` body font)
+- **PWA:** `@serwist/next` + `serwist` (service worker caching & offline fallback), `public/manifest.json`, full PNG icon set in `public/icons/`
 
 ### Scripts (`package.json`)
 - `npm run dev` — Start local Next.js dev server
@@ -39,9 +40,11 @@
 
 ```text
 app/
-├── layout.tsx                  # Root layout: Anton + Inter fonts, dark mode, Sonner Toaster
-├── globals.css                 # Global styles & Tailwind directives
+├── layout.tsx                  # Root layout: Anton + Inter fonts, PWA manifest/icons/appleWebApp metadata, dark mode, Sonner Toaster
+├── globals.css                 # Global styles, Tailwind directives & high-contrast :focus-visible rings
+├── sw.ts                       # Serwist service worker source (app-shell precaching, defaultCache, /offline fallback)
 ├── page.tsx                    # Root entry route
+├── offline/page.tsx            # Friendly dark-themed offline fallback page
 ├── login/page.tsx              # Sign-in page
 ├── auth/callback/route.ts      # Supabase OAuth / magic-link auth callback handler
 ├── api/
@@ -80,10 +83,15 @@ app/
 components/
 ├── auth/                       # LoginForm, UserMenu
 ├── layout/                     # Header, Sidebar, BottomTabBar, KeyboardShortcuts
+├── pwa/                        # InstallAppButton (beforeinstallprompt / standalone detection)
 ├── settings/                   # SettingsClient
 ├── share/                      # ShareClient, PublicWishlistClient
 └── wishes/                     # WishCard, SortableWishCard, WishForm, WishFormSkeleton, WishListClient,
                                 # WishListSkeleton, PriorityPicker, PhotoUploadField, DeleteWishModal, WishCommentsModal
+
+public/
+├── manifest.json               # Web App Manifest (standalone display, themeColor #0E0E10, icons)
+└── icons/                      # Branded SVG + PNG icons (72..512, maskable 192/512, apple-touch-icon 180)
 
 lib/
 ├── supabase/                   # client.ts (browser), server.ts (RSC/Actions), middleware.ts (session/auth guard)
@@ -139,7 +147,7 @@ types/
 
 - `middleware.ts` delegates to `updateSession()` in `lib/supabase/middleware.ts`.
 - Uses `supabase.auth.getUser()` on the server (never `getSession()`).
-- **Public routes:** `/login`, `/auth/*`, `/w/<slug>` (including `/w/<slug>/opengraph-image`), `/api/public/*` (note: `/share` itself is protected).
+- **Public routes:** `/login`, `/offline`, `/auth/*`, `/w/<slug>` (including `/w/<slug>/opengraph-image`), `/api/public/*` (note: `/share` itself is protected; `manifest.json`, `sw.js`, and static assets bypass middleware).
 - Unauthenticated requests to `/api/*` receive `401` JSON; page requests redirect to `/login` (with `?next=`).
 - Authenticated users visiting `/login` redirect to `/list`.
 
@@ -157,10 +165,12 @@ types/
 - Sonner toast notifications, desktop `"N"` keyboard shortcut to add a wish, and smooth hover/press micro-animations
 - Public wishlist sharing (`/share` management UI with category chips & counts, hide-prices/allow-comments toggles, copy/WhatsApp/mailto sharing, regenerate/disable link)
 - Public read-only wishlist viewer (`/w/[slug]`) with owner header, server-enforced `hide_prices`, dynamic OpenGraph preview image (`/w/[slug]/opengraph-image`), and rate-limited visitor comments (`POST /api/public/comments`) visible & deletable in the owner's `/list`
-- Responsive dark-mode navigation shell (desktop `Sidebar` + mobile `BottomTabBar`)
+- Responsive dark-mode navigation shell (desktop/tablet `Sidebar` + mobile `BottomTabBar`) tuned for tablet widths (`768–1024px`)
+- Installable PWA via `@serwist/next` (`app/sw.ts`, `public/manifest.json`, `public/icons/*`, `/offline` fallback, and `InstallAppButton` in Sidebar and mobile Header)
+- Accessibility & Lighthouse polish (skip-to-content link, `<main>` landmark, global `:focus-visible` accent rings, WCAG AA muted-text contrast improvements, Escape-key modal close, `decoding="async"` on images)
 
 ### Planned / Placeholder
-- PWA manifest, icons, and offline/installable setup (next phase)
+- Optional future enhancements (push notifications, gift-claiming, or multi-wishlist support)
 
 ---
 
@@ -178,3 +188,4 @@ types/
 - **2026-12-11:** Created `context.md` and added `.agents/rules/update-context.md` to keep `context.md` updated after completed prompts.
 - **2026-12-11:** Completed Phase 8 — added full `/settings` (profile/avatar editor, INR/USD/EUR/GBP default currency selector, custom category CRUD with emoji/color pickers and Uncategorized reassignment, logout), custom category filter chips + `@dnd-kit` drag-to-reorder (`wishes.position` migration), Sonner toasts, desktop `N` shortcut, and hover/press animations.
 - **2026-12-11:** Completed Phase 9 — built `/share` (selectable category chips with product counts, Hide prices / Allow commenting toggles, short-slug generation, Copy / WhatsApp / mailto sharing, regenerate & disable link), public `/w/[slug]` viewer with dynamic OpenGraph image for WhatsApp previews, rate-limited visitor comments (`POST /api/public/comments`), owner comment viewing/deletion on `/list`, and public profile RLS migration (`20261211_public_share_access.sql`).
+- **2026-12-11:** Completed Phase 10 — turned WishNest into an installable PWA using `@serwist/next` + `serwist` (`app/sw.ts`, `public/manifest.json`, full PNG/maskable/Apple icon set in `public/icons/`, `/offline` fallback page, middleware exclusions), added `InstallAppButton` in Sidebar and mobile Header, improved tablet (`768–1024px`) layout spacing and grid columns, and applied accessibility & Lighthouse polish (skip link, `<main>`, global `:focus-visible` rings, contrast fixes, Escape-key handling).

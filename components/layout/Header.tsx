@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogOut, Settings } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import InstallAppButton from "@/components/pwa/InstallAppButton";
 
 interface HeaderProps {
   name: string;
@@ -76,26 +77,30 @@ export default function Header({ name, email, avatarUrl }: HeaderProps) {
 
   return (
     <header className="bg-header-gradient px-5 py-7 shadow-lg sm:px-8 sm:py-9 md:rounded-2xl">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         {/* Left: Big Anton title */}
         <div className="min-w-0">
           <h1 className="font-display text-4xl tracking-wide text-white sm:text-5xl">
             My wishlist
           </h1>
-          <p className="mt-1 text-xs text-white/80 sm:text-sm">
+          <p className="mt-1 text-xs text-white/85 sm:text-sm">
             Keep track of everything you love in one place.
           </p>
         </div>
 
-        {/* Right: Greeting + Avatar (clickable for quick Settings / Logout on mobile) */}
-        <div ref={menuRef} className="relative shrink-0">
-          <button
-            type="button"
-            onClick={() => setIsMenuOpen((prev) => !prev)}
-            aria-expanded={isMenuOpen}
-            aria-haspopup="menu"
-            className="flex items-center gap-3 rounded-full border border-white/20 bg-black/20 py-1.5 pl-3.5 pr-1.5 text-right text-white backdrop-blur-sm transition hover:bg-black/35"
-          >
+        {/* Right: Mobile Install CTA + Greeting & Avatar */}
+        <div className="flex shrink-0 items-center gap-2.5">
+          <InstallAppButton variant="header" className="md:hidden" />
+
+          <div ref={menuRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsMenuOpen((prev) => !prev)}
+              aria-label={`Account menu for ${name}`}
+              aria-expanded={isMenuOpen}
+              aria-haspopup="menu"
+              className="flex items-center gap-3 rounded-full border border-white/20 bg-black/20 py-1.5 pl-3.5 pr-1.5 text-right text-white backdrop-blur-sm transition hover:bg-black/35"
+            >
             <div className="hidden text-right sm:block">
               <p className="text-xs text-white/75">Hello,</p>
               <p className="max-w-[140px] truncate text-sm font-semibold leading-tight">
@@ -111,6 +116,9 @@ export default function Header({ name, email, avatarUrl }: HeaderProps) {
               <img
                 src={avatarUrl!}
                 alt={`${name}'s avatar`}
+                width={40}
+                height={40}
+                decoding="async"
                 referrerPolicy="no-referrer"
                 onError={() => setAvatarFailed(true)}
                 className="h-9 w-9 shrink-0 rounded-full border-2 border-white/40 object-cover sm:h-10 sm:w-10"
@@ -159,6 +167,7 @@ export default function Header({ name, email, avatarUrl }: HeaderProps) {
               </button>
             </div>
           )}
+          </div>
         </div>
       </div>
     </header>

@@ -16,6 +16,17 @@
     font-family: var(--font-anton), Impact, sans-serif;
     letter-spacing: 0.02em;
   }
+
+  /* High-contrast keyboard focus ring across all interactive elements */
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid #f5c842;
+    outline-offset: 2px;
+  }
 }
 
 @layer utilities {

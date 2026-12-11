@@ -54,6 +54,7 @@ export async function updateSession(request: NextRequest) {
   // - /api/public/* (public visitor comment submission)
   // Note: /share itself is private and requires login.
   const isPublicRoute =
+    pathname === "/offline" ||
     pathname.startsWith("/auth") ||
     pathname.startsWith("/w/") ||
     pathname.startsWith("/api/public/");

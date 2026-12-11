@@ -27,12 +27,37 @@ const siteUrl =
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "WishNest — Your Personal Wishlist",
+  applicationName: "WishNest",
+  title: {
+    default: "WishNest — Your Personal Wishlist",
+    template: "%s | WishNest",
+  },
   description: "Save, organize, and share your wishes with friends.",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "WishNest",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512x512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      {
+        url: "/icons/apple-touch-icon.png",
+        sizes: "180x180",
+        type: "image/png",
+      },
+    ],
+  },
 };
 
 export const viewport: Viewport = {
   themeColor: "#0E0E10",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({

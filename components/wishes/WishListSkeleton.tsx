@@ -27,8 +27,8 @@ export default function WishListSkeleton() {
           <div className="h-11 w-full animate-pulse rounded-xl bg-card sm:w-52" />
         </div>
 
-        {/* Cards grid skeleton (horizontal rows on mobile, vertical cards on desktop) */}
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+        {/* Cards grid skeleton (horizontal rows on mobile, 2 cols on tablet, 3-4 cols on desktop) */}
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {Array.from({ length: 6 }).map((_, index) => (
             <div
               key={index}

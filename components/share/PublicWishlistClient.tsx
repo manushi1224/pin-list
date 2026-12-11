@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
@@ -68,6 +68,20 @@ export default function PublicWishlistClient({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [avatarFailed, setAvatarFailed] = useState(false);
+
+  // Allow keyboard users to close the comments modal with the Escape key
+  useEffect(() => {
+    if (!activeCommentWish) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setActiveCommentWish(null);
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [activeCommentWish]);
 
   // Only show category filter chips if there are at least 2 categories represented
   const visibleCategories = useMemo(() => {
@@ -341,7 +355,7 @@ export default function PublicWishlistClient({
                       <span className="text-xs font-semibold text-accent">
                         {comment.author_name}
                       </span>
-                      <span className="text-[11px] text-zinc-500">
+                      <span className="text-[11px] text-zinc-400">
                         {formatCommentTime(comment.created_at)}
                       </span>
                     </div>
@@ -406,7 +420,7 @@ export default function PublicWishlistClient({
                   >
                     Message
                   </label>
-                  <span className="text-[11px] text-zinc-500">
+                  <span className="text-[11px] text-zinc-400">
                     {commentBody.length}/{COMMENT_BODY_MAX_LENGTH}
                   </span>
                 </div>

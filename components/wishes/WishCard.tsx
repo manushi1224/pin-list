@@ -94,6 +94,7 @@ export default function WishCard({
             src={wish.image_url!}
             alt={wish.name}
             loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImageFailed(true)}
             className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:transform-none ${
@@ -154,9 +155,9 @@ export default function WishCard({
                   {...dragHandleProps}
                   title="Drag to reorder within this priority"
                   aria-label={`Reorder ${wish.name}`}
-                  className="flex h-7 w-7 cursor-grab touch-none items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-200 active:cursor-grabbing"
+                  className="flex h-7 w-7 cursor-grab touch-none items-center justify-center rounded-lg text-zinc-400 transition hover:bg-zinc-800 hover:text-white active:cursor-grabbing"
                 >
-                  <GripVertical className="h-4 w-4" />
+                  <GripVertical className="h-4 w-4" aria-hidden="true" />
                 </button>
               )}
 
