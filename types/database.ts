@@ -38,6 +38,7 @@ export interface Wish {
   category_id: string | null;
   priority: WishPriority;
   status: WishStatus;
+  position?: number;
   created_at: string;
 }
 

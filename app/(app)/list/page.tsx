@@ -17,34 +17,56 @@ export default async function MyListPage() {
   }
 
   // Fetch profile, categories, and wishes in parallel on the server
-  const [profileResult, categoriesResult, wishesResult] = await Promise.all([
-    supabase
-      .from("profiles")
-      .select("id, name, avatar_url, currency, created_at")
-      .eq("id", user.id)
-      .maybeSingle<Profile>(),
-    supabase
-      .from("categories")
-      .select("id, user_id, name, emoji, color, created_at")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: true })
-      .returns<Category[]>(),
-    supabase
+  const [profileResult, categoriesResult, wishesResultWithPosition] =
+    await Promise.all([
+      supabase
+        .from("profiles")
+        .select("id, name, avatar_url, currency, created_at")
+        .eq("id", user.id)
+        .maybeSingle<Profile>(),
+      supabase
+        .from("categories")
+        .select("id, user_id, name, emoji, color, created_at")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: true })
+        .returns<Category[]>(),
+      supabase
+        .from("wishes")
+        .select(
+          "id, user_id, name, description, link, price, currency, image_url, category_id, priority, status, position, created_at"
+        )
+        .eq("user_id", user.id)
+        .order("position", { ascending: true })
+        .order("created_at", { ascending: false })
+        .returns<Wish[]>(),
+    ]);
+
+  // Graceful fallback if the user hasn't run the "position" migration SQL yet
+  let rawWishes: Wish[] = wishesResultWithPosition.data ?? [];
+  let wishesError = wishesResultWithPosition.error;
+
+  if (wishesError?.code === "42703") {
+    const fallbackResult = await supabase
       .from("wishes")
       .select(
         "id, user_id, name, description, link, price, currency, image_url, category_id, priority, status, created_at"
       )
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
-      .returns<Wish[]>(),
-  ]);
+      .returns<Omit<Wish, "position">[]>();
+
+    wishesError = fallbackResult.error;
+    rawWishes = (fallbackResult.data ?? []).map((wish, index) => ({
+      ...wish,
+      position: index,
+    }));
+  }
 
   const profile = profileResult.data;
   const categories = categoriesResult.data ?? [];
-  const rawWishes = wishesResult.data ?? [];
 
   const loadError =
-    profileResult.error || categoriesResult.error || wishesResult.error
+    profileResult.error || categoriesResult.error || wishesError
       ? "We couldn't load your wishlist right now. Please refresh or check that supabase/schema.sql has been run."
       : null;
 
@@ -57,6 +79,7 @@ export default async function MyListPage() {
     ...wish,
     // Postgres numeric columns can arrive as strings; ensure price is a clean number or null
     price: wish.price !== null ? Number(wish.price) : null,
+    position: typeof wish.position === "number" ? wish.position : 0,
     category: wish.category_id ? categoryMap.get(wish.category_id) ?? null : null,
   }));
 

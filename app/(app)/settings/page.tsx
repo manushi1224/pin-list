@@ -1,7 +1,17 @@
 import { redirect } from "next/navigation";
-import { Settings } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import type { Profile } from "@/types/database";
+import SettingsClient from "@/components/settings/SettingsClient";
+import {
+  SETTINGS_CURRENCIES,
+  type SettingsCurrencyCode,
+} from "@/lib/validations/settings";
+import type { Category, Profile } from "@/types/database";
+
+function normalizeSettingsCurrency(value?: string | null): SettingsCurrencyCode {
+  const upper = (value ?? "INR").toUpperCase();
+  const match = SETTINGS_CURRENCIES.find((c) => c.code === upper);
+  return match ? match.code : "INR";
+}
 
 export default async function SettingsPage() {
   const supabase = createClient();
@@ -14,66 +24,68 @@ export default async function SettingsPage() {
     redirect("/login");
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id, name, avatar_url, currency, created_at")
-    .eq("id", user.id)
-    .maybeSingle<Profile>();
+  // Load profile, custom categories, and wish category assignments in parallel
+  const [profileResult, categoriesResult, wishesResult] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, name, avatar_url, currency, created_at")
+      .eq("id", user.id)
+      .maybeSingle<Profile>(),
+    supabase
+      .from("categories")
+      .select("id, user_id, name, emoji, color, created_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: true })
+      .returns<Category[]>(),
+    supabase
+      .from("wishes")
+      .select("category_id")
+      .eq("user_id", user.id)
+      .returns<{ category_id: string | null }[]>(),
+  ]);
+
+  const profile = profileResult.data;
+  const categories = categoriesResult.data ?? [];
+  const wishRows = wishesResult.data ?? [];
+
+  const wishCountByCategory: Record<string, number> = {};
+  for (const row of wishRows) {
+    if (row.category_id) {
+      wishCountByCategory[row.category_id] =
+        (wishCountByCategory[row.category_id] ?? 0) + 1;
+    }
+  }
 
   const displayName =
     profile?.name ||
     (user.user_metadata?.full_name as string | undefined) ||
+    (user.user_metadata?.name as string | undefined) ||
     user.email?.split("@")[0] ||
     "Friend";
 
+  const avatarUrl =
+    profile?.avatar_url ||
+    (user.user_metadata?.avatar_url as string | undefined) ||
+    (user.user_metadata?.picture as string | undefined) ||
+    null;
+
+  const initialCurrency = normalizeSettingsCurrency(profile?.currency);
+
+  const loadError =
+    profileResult.error || categoriesResult.error
+      ? "We couldn't load all of your settings right now. Please refresh and try again."
+      : null;
+
   return (
-    <div className="space-y-6 px-4 py-6 md:px-0 md:py-0">
-      <div>
-        <h1 className="font-display text-3xl tracking-wide text-white sm:text-4xl">
-          SETTINGS
-        </h1>
-        <p className="mt-1 text-sm text-zinc-400">
-          Manage your profile, currency preference, and custom categories.
-        </p>
-      </div>
-
-      <section className="rounded-2xl border border-border bg-card p-6 sm:p-8">
-        <div className="flex items-start gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accent/15 text-accent">
-            <Settings className="h-6 w-6" />
-          </div>
-          <div className="space-y-3">
-            <div>
-              <h2 className="font-display text-xl tracking-wide text-white">
-                ACCOUNT OVERVIEW
-              </h2>
-              <p className="mt-1 text-sm text-zinc-400">
-                Profile editing and custom category management will be added
-                here next.
-              </p>
-            </div>
-
-            <dl className="grid grid-cols-1 gap-3 pt-2 text-sm sm:grid-cols-3">
-              <div className="rounded-xl border border-border bg-background p-3.5">
-                <dt className="text-xs text-zinc-400">Display name</dt>
-                <dd className="mt-1 font-medium text-white">{displayName}</dd>
-              </div>
-              <div className="rounded-xl border border-border bg-background p-3.5">
-                <dt className="text-xs text-zinc-400">Email</dt>
-                <dd className="mt-1 truncate font-medium text-white">
-                  {user.email}
-                </dd>
-              </div>
-              <div className="rounded-xl border border-border bg-background p-3.5">
-                <dt className="text-xs text-zinc-400">Default currency</dt>
-                <dd className="mt-1 font-medium text-accent">
-                  {profile?.currency ?? "INR"} (₹)
-                </dd>
-              </div>
-            </dl>
-          </div>
-        </div>
-      </section>
-    </div>
+    <SettingsClient
+      userId={user.id}
+      email={user.email ?? ""}
+      initialName={displayName}
+      initialAvatarUrl={avatarUrl}
+      initialCurrency={initialCurrency}
+      initialCategories={categories}
+      wishCountByCategory={wishCountByCategory}
+      loadError={loadError}
+    />
   );
 }

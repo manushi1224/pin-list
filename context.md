@@ -20,7 +20,7 @@
 - **Styling:** Tailwind CSS `3.4.1` (class-based dark mode, custom design tokens in `tailwind.config.ts`)
 - **Backend & Auth:** Supabase (`@supabase/supabase-js`, `@supabase/ssr`) — PostgreSQL with RLS, Auth (Google OAuth / Email), and Storage
 - **Forms & Validation:** `react-hook-form`, `@hookform/resolvers`, `zod` (`v4`)
-- **UI & Feedback:** `lucide-react` icons, `sonner` toasts, `next/font/google` (`Anton` display font, `Inter` body font)
+- **UI & Feedback:** `lucide-react` icons, `sonner` toasts, `@dnd-kit/core` + `@dnd-kit/sortable` + `@dnd-kit/utilities` (drag-to-reorder), `next/font/google` (`Anton` display font, `Inter` body font)
 
 ### Scripts (`package.json`)
 - `npm run dev` — Start local Next.js dev server
@@ -49,8 +49,8 @@ app/
     ├── layout.tsx              # Auth check + profile fetch + app shell
     ├── loading.tsx
     ├── list/
-    │   ├── page.tsx            # Main wishlist view
-    │   ├── actions.ts          # Server actions: toggleWishStatus, deleteWish
+    │   ├── page.tsx            # Main wishlist view (custom category chips + drag-to-reorder)
+    │   ├── actions.ts          # Server actions: toggleWishStatus, deleteWish, reorderWishes
     │   └── loading.tsx
     ├── add/
     │   ├── page.tsx            # Add new wish page
@@ -61,17 +61,23 @@ app/
     │       ├── page.tsx        # Edit existing wish page
     │       └── loading.tsx
     ├── share/page.tsx          # Public wishlist sharing (placeholder — coming soon)
-    └── settings/page.tsx       # Account overview (editing & category management planned)
+    └── settings/
+        ├── page.tsx            # Settings page (profile, avatar, currency, custom categories, logout)
+        ├── actions.ts          # Server actions: updateProfileSettings, create/update/deleteCategory
+        └── loading.tsx
 
 components/
 ├── auth/                       # LoginForm, UserMenu
-├── layout/                     # Header, Sidebar, BottomTabBar
-└── wishes/                     # WishCard, WishForm, WishFormSkeleton, WishListClient,
+├── layout/                     # Header, Sidebar, BottomTabBar, KeyboardShortcuts
+├── settings/                   # SettingsClient
+└── wishes/                     # WishCard, SortableWishCard, WishForm, WishFormSkeleton, WishListClient,
                                 # WishListSkeleton, PriorityPicker, PhotoUploadField, DeleteWishModal
 
 lib/
 ├── supabase/                   # client.ts (browser), server.ts (RSC/Actions), middleware.ts (session/auth guard)
-├── validations/wish.ts         # Zod schema (wishFormSchema), UUID check, DB payload mapper
+├── validations/
+│   ├── wish.ts                 # Zod schema (wishFormSchema), UUID check, DB payload mapper
+│   └── settings.ts             # Zod schemas & presets for profile, currency, and custom categories
 ├── image-compression.ts        # Client-side photo compression before upload
 ├── link-preview.ts             # Server-side HTML/JSON-LD/OG/Twitter metadata fetcher with SSRF protection
 ├── storage.ts                  # Supabase Storage helpers (wish-images bucket path extraction)
@@ -80,6 +86,8 @@ lib/
 supabase/
 ├── schema.sql                  # Tables, enums, indexes, RLS policies, Data API grants, signup trigger
 ├── storage.sql                 # Public "wish-images" bucket (5 MB limit) & per-user folder RLS policies
+├── migrations/
+│   └── 20261211_add_wish_position.sql # Adds position column + backfill + composite index on wishes
 └── seed.sql                    # Optional seed data
 
 types/
@@ -97,7 +105,7 @@ types/
 ### Tables (all have RLS enabled)
 1. **`profiles`** — 1:1 with `auth.users` (`id`, `name`, `avatar_url`, `currency`, `created_at`).
 2. **`categories`** — User-owned wish categories (`id`, `user_id`, `name`, `emoji`, `color`, `created_at`).
-3. **`wishes`** — Wishlist items (`id`, `user_id`, `name`, `description`, `link`, `price`, `currency`, `image_url`, `category_id`, `priority`, `status`, `created_at`).
+3. **`wishes`** — Wishlist items (`id`, `user_id`, `name`, `description`, `link`, `price`, `currency`, `image_url`, `category_id`, `priority`, `status`, `position`, `created_at`).
 4. **`shares`** — Public share links (`id`, `user_id`, `slug`, `hide_prices`, `allow_comments`, `category_ids`, `created_at`). Empty `category_ids` (`{}`) shares all categories.
 5. **`comments`** — Public comments on shared wishes (`id`, `share_id`, `wish_id`, `author_name`, `body`, `created_at`).
 
@@ -125,15 +133,16 @@ types/
 
 ### Implemented
 - Supabase Auth (login, callback, session middleware, protected `(app)` layout)
-- Wishlist display (`/list`) with status toggling (`wanted` / `got`) and deletion (with modal confirmation and Storage cleanup)
+- Wishlist display (`/list`) with status toggling (`wanted` / `got`), deletion (with modal confirmation and Storage cleanup), custom category filter chips (including Uncategorized), and drag-to-reorder within the same priority (`@dnd-kit` + `wishes.position`)
 - Add wish (`/add`) and edit wish (`/wish/[id]/edit`) with Zod validation and priority picker
 - Photo upload with client-side compression and Supabase Storage (`wish-images`)
 - Link auto-fill (`POST /api/link-preview`) with SSRF protection, 5s timeout, and JSON-LD / Open Graph / Twitter Card parsing
+- Settings page (`/settings`) with profile name/avatar upload & editing, default currency selector (`INR`, `USD`, `EUR`, `GBP`), custom category CRUD (emoji + color picker, reassigning deleted category wishes to Uncategorized), and logout
+- Sonner toast notifications, desktop `"N"` keyboard shortcut to add a wish, and smooth hover/press micro-animations
 - Responsive dark-mode navigation shell (desktop `Sidebar` + mobile `BottomTabBar`)
 
 ### Planned / Placeholder
 - Public wishlist sharing (`/share` management UI and `/share/[slug]` public viewer + friend comments)
-- Settings editing (profile editing, currency selection, custom category CRUD on `/settings`)
 
 ---
 
@@ -149,3 +158,4 @@ types/
 ## 8. Recent Changes
 
 - **2026-12-11:** Created `context.md` and added `.agents/rules/update-context.md` to keep `context.md` updated after completed prompts.
+- **2026-12-11:** Completed Phase 8 — added full `/settings` (profile/avatar editor, INR/USD/EUR/GBP default currency selector, custom category CRUD with emoji/color pickers and Uncategorized reassignment, logout), custom category filter chips + `@dnd-kit` drag-to-reorder (`wishes.position` migration), Sonner toasts, desktop `N` shortcut, and hover/press animations.

@@ -2,19 +2,41 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  rectSortingStrategy,
+  sortableKeyboardCoordinates,
+} from "@dnd-kit/sortable";
 import {
   ArrowUpDown,
   CheckCircle2,
+  GripVertical,
   Heart,
   Plus,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Wallet,
   X,
 } from "lucide-react";
-import { deleteWish, toggleWishStatus } from "@/app/(app)/list/actions";
+import {
+  deleteWish,
+  reorderWishes,
+  toggleWishStatus,
+} from "@/app/(app)/list/actions";
 import DeleteWishModal from "@/components/wishes/DeleteWishModal";
-import WishCard from "@/components/wishes/WishCard";
+import SortableWishCard from "@/components/wishes/SortableWishCard";
 import {
   PRIORITY_CONFIG,
   formatTotalBudget,
@@ -22,6 +44,8 @@ import {
   type WishWithCategory,
 } from "@/lib/wishes";
 import type { Category, WishStatus } from "@/types/database";
+
+const UNCATEGORIZED_FILTER_ID = "__uncategorized__";
 
 interface WishListClientProps {
   initialWishes: WishWithCategory[];
@@ -36,7 +60,7 @@ export default function WishListClient({
   currency,
   loadError,
 }: WishListClientProps) {
-  // Keep a local copy so status updates and deletes feel instant
+  // Keep a local copy so status updates, deletes, and drag-reorders feel instant
   const [wishes, setWishes] = useState<WishWithCategory[]>(initialWishes);
   const [activeStatus, setActiveStatus] = useState<WishStatus>("wanted");
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("all");
@@ -44,22 +68,38 @@ export default function WishListClient({
   const [sortBy, setSortBy] = useState<SortOption>("priority");
 
   const [busyWishId, setBusyWishId] = useState<string | null>(null);
-  const [wishToDelete, setWishToDelete] = useState<WishWithCategory | null>(null);
+  const [wishToDelete, setWishToDelete] = useState<WishWithCategory | null>(
+    null
+  );
   const [isDeleting, setIsDeleting] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Sync local list if server refreshes props
+  // Sync local list if server refreshes props (e.g. after editing a category in Settings)
   useEffect(() => {
     setWishes(initialWishes);
   }, [initialWishes]);
 
-  // Auto-dismiss brief success toast
+  // If the selected category was deleted in Settings, reset back to "all"
   useEffect(() => {
-    if (!toastMessage) return;
-    const timer = setTimeout(() => setToastMessage(null), 3000);
-    return () => clearTimeout(timer);
-  }, [toastMessage]);
+    if (
+      selectedCategoryId !== "all" &&
+      selectedCategoryId !== UNCATEGORIZED_FILTER_ID &&
+      !categories.some((c) => c.id === selectedCategoryId)
+    ) {
+      setSelectedCategoryId("all");
+    }
+  }, [categories, selectedCategoryId]);
+
+  // Configure pointer + keyboard sensors for dnd-kit
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 6,
+      },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
 
   // Counts for the Wanted / Got it toggle tabs
   const wantedCount = useMemo(
@@ -71,6 +111,18 @@ export default function WishListClient({
     [wishes]
   );
 
+  // Check if any wishes are Uncategorized so we can show an "Uncategorized" chip
+  const hasUncategorizedWishes = useMemo(
+    () => wishes.some((w) => w.category_id === null),
+    [wishes]
+  );
+
+  const hasActiveFilters =
+    selectedCategoryId !== "all" || searchQuery.trim().length > 0;
+
+  // Enable drag-to-reorder when viewing the full Priority-sorted list
+  const isDragEnabled = sortBy === "priority" && !hasActiveFilters;
+
   // Filter and sort wishes based on active tab, category chip, search query, and sort order
   const visibleWishes = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -78,7 +130,9 @@ export default function WishListClient({
     const filtered = wishes.filter((wish) => {
       if (wish.status !== activeStatus) return false;
 
-      if (
+      if (selectedCategoryId === UNCATEGORIZED_FILTER_ID) {
+        if (wish.category_id !== null) return false;
+      } else if (
         selectedCategoryId !== "all" &&
         wish.category_id !== selectedCategoryId
       ) {
@@ -90,7 +144,7 @@ export default function WishListClient({
         const descMatch = (wish.description ?? "")
           .toLowerCase()
           .includes(normalizedQuery);
-        const categoryMatch = (wish.category?.name ?? "")
+        const categoryMatch = (wish.category?.name ?? "uncategorized")
           .toLowerCase()
           .includes(normalizedQuery);
 
@@ -107,6 +161,10 @@ export default function WishListClient({
         const rankDiff =
           PRIORITY_CONFIG[a.priority].rank - PRIORITY_CONFIG[b.priority].rank;
         if (rankDiff !== 0) return rankDiff;
+
+        const posDiff = (a.position ?? 0) - (b.position ?? 0);
+        if (posDiff !== 0) return posDiff;
+
         return (
           new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
         );
@@ -114,15 +172,19 @@ export default function WishListClient({
 
       if (sortBy === "price_asc") {
         // Put wishes without a price at the end
-        const priceA = a.price === null ? Number.POSITIVE_INFINITY : Number(a.price);
-        const priceB = b.price === null ? Number.POSITIVE_INFINITY : Number(b.price);
+        const priceA =
+          a.price === null ? Number.POSITIVE_INFINITY : Number(a.price);
+        const priceB =
+          b.price === null ? Number.POSITIVE_INFINITY : Number(b.price);
         return priceA - priceB;
       }
 
       if (sortBy === "price_desc") {
         // Put wishes without a price at the end
-        const priceA = a.price === null ? Number.NEGATIVE_INFINITY : Number(a.price);
-        const priceB = b.price === null ? Number.NEGATIVE_INFINITY : Number(b.price);
+        const priceA =
+          a.price === null ? Number.NEGATIVE_INFINITY : Number(a.price);
+        const priceB =
+          b.price === null ? Number.NEGATIVE_INFINITY : Number(b.price);
         return priceB - priceA;
       }
 
@@ -145,12 +207,56 @@ export default function WishListClient({
     [visibleWishes]
   );
 
-  const hasActiveFilters =
-    selectedCategoryId !== "all" || searchQuery.trim().length > 0;
+  // ---- Drag-to-reorder within the same priority ----
+  async function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+
+    const activeWish = visibleWishes.find((w) => w.id === active.id);
+    const overWish = visibleWishes.find((w) => w.id === over.id);
+    if (!activeWish || !overWish) return;
+
+    // Only allow reordering within the SAME priority level
+    if (activeWish.priority !== overWish.priority) {
+      toast.info("You can reorder wishes within the same priority level.");
+      return;
+    }
+
+    const priorityGroup = visibleWishes.filter(
+      (w) => w.priority === activeWish.priority
+    );
+    const oldIndex = priorityGroup.findIndex((w) => w.id === activeWish.id);
+    const newIndex = priorityGroup.findIndex((w) => w.id === overWish.id);
+    if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return;
+
+    const reorderedGroup = arrayMove(priorityGroup, oldIndex, newIndex);
+    const orderedIds = reorderedGroup.map((w) => w.id);
+    const newPositionById = new Map<string, number>(
+      orderedIds.map((id, idx) => [id, idx])
+    );
+
+    // Optimistic update
+    const previousWishes = wishes;
+    setWishes((current) =>
+      current.map((item) =>
+        newPositionById.has(item.id)
+          ? { ...item, position: newPositionById.get(item.id)! }
+          : item
+      )
+    );
+
+    const result = await reorderWishes(activeWish.priority, orderedIds);
+    if (result.error) {
+      setWishes(previousWishes);
+      toast.error(result.error);
+      return;
+    }
+
+    toast.success("Wish order saved!");
+  }
 
   async function handleToggleStatus(wish: WishWithCategory) {
     const nextStatus: WishStatus = wish.status === "got" ? "wanted" : "got";
-    setActionError(null);
     setBusyWishId(wish.id);
 
     // Optimistic update
@@ -167,11 +273,11 @@ export default function WishListClient({
     if (result.error) {
       // Roll back if the database update failed
       setWishes(previousWishes);
-      setActionError(result.error);
+      toast.error(result.error);
       return;
     }
 
-    setToastMessage(
+    toast.success(
       nextStatus === "got"
         ? `Marked "${wish.name}" as Got it!`
         : `Moved "${wish.name}" back to Wanted.`
@@ -182,20 +288,21 @@ export default function WishListClient({
     if (!wishToDelete) return;
 
     const targetWish = wishToDelete;
-    setActionError(null);
     setIsDeleting(true);
 
     const result = await deleteWish(targetWish.id);
     setIsDeleting(false);
 
     if (result.error) {
-      setActionError(result.error);
+      toast.error(result.error);
       return;
     }
 
-    setWishes((current) => current.filter((item) => item.id !== targetWish.id));
+    setWishes((current) =>
+      current.filter((item) => item.id !== targetWish.id)
+    );
     setWishToDelete(null);
-    setToastMessage(`Deleted "${targetWish.name}".`);
+    toast.success(`Deleted "${targetWish.name}".`);
   }
 
   function clearFilters() {
@@ -207,44 +314,13 @@ export default function WishListClient({
 
   return (
     <div className="space-y-5 px-4 md:px-0">
-      {/* Error banner (server load error or action error) */}
-      {(loadError || actionError) && (
+      {/* Error banner (server load error) */}
+      {loadError && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-3 rounded-2xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200"
+          className="rounded-2xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200"
         >
-          <span>{actionError ?? loadError}</span>
-          {actionError && (
-            <button
-              type="button"
-              onClick={() => setActionError(null)}
-              aria-label="Dismiss error"
-              className="rounded-lg p-1 text-red-300 transition hover:bg-red-500/20"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Brief success toast */}
-      {toastMessage && (
-        <div
-          role="status"
-          className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-200"
-        >
-          <span className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-            <span>{toastMessage}</span>
-          </span>
-          <button
-            type="button"
-            onClick={() => setToastMessage(null)}
-            aria-label="Dismiss notification"
-            className="rounded-lg p-1 text-emerald-300 transition hover:bg-emerald-500/20"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          {loadError}
         </div>
       )}
 
@@ -283,7 +359,7 @@ export default function WishListClient({
             role="tab"
             aria-selected={activeStatus === "wanted"}
             onClick={() => setActiveStatus("wanted")}
-            className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition sm:text-sm ${
+            className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all duration-150 active:scale-[0.98] sm:text-sm ${
               activeStatus === "wanted"
                 ? "bg-accent text-accent-foreground shadow-sm"
                 : "text-zinc-400 hover:text-white"
@@ -307,7 +383,7 @@ export default function WishListClient({
             role="tab"
             aria-selected={activeStatus === "got"}
             onClick={() => setActiveStatus("got")}
-            className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition sm:text-sm ${
+            className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all duration-150 active:scale-[0.98] sm:text-sm ${
               activeStatus === "got"
                 ? "bg-accent text-accent-foreground shadow-sm"
                 : "text-zinc-400 hover:text-white"
@@ -328,14 +404,14 @@ export default function WishListClient({
         </div>
       </div>
 
-      {/* Horizontally Scrollable Category Filter Chips ("All" first, active is yellow) */}
+      {/* Horizontally Scrollable Custom Category Filter Chips */}
       <section aria-label="Filter by category">
         <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
           <button
             type="button"
             onClick={() => setSelectedCategoryId("all")}
             aria-pressed={selectedCategoryId === "all"}
-            className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition sm:text-sm ${
+            className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition-all duration-150 active:scale-95 sm:text-sm ${
               selectedCategoryId === "all"
                 ? "bg-accent text-accent-foreground shadow-sm"
                 : "border border-border bg-card text-zinc-300 hover:bg-card-hover hover:text-white"
@@ -359,7 +435,7 @@ export default function WishListClient({
                         borderColor: `${category.color}40`,
                       }
                 }
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition sm:text-sm ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition-all duration-150 active:scale-95 sm:text-sm ${
                   isActive
                     ? "border-accent bg-accent font-semibold text-accent-foreground shadow-sm"
                     : "bg-card text-zinc-200 hover:bg-card-hover hover:text-white"
@@ -370,6 +446,30 @@ export default function WishListClient({
               </button>
             );
           })}
+
+          {hasUncategorizedWishes && (
+            <button
+              type="button"
+              onClick={() => setSelectedCategoryId(UNCATEGORIZED_FILTER_ID)}
+              aria-pressed={selectedCategoryId === UNCATEGORIZED_FILTER_ID}
+              className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-medium transition-all duration-150 active:scale-95 sm:text-sm ${
+                selectedCategoryId === UNCATEGORIZED_FILTER_ID
+                  ? "border-accent bg-accent font-semibold text-accent-foreground shadow-sm"
+                  : "border-zinc-700 bg-card text-zinc-300 hover:bg-card-hover hover:text-white"
+              }`}
+            >
+              Uncategorized
+            </button>
+          )}
+
+          {/* Quick shortcut to manage custom categories in Settings */}
+          <Link
+            href="/settings#categories"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-dashed border-zinc-700 px-3 py-2 text-xs font-medium text-zinc-400 transition-all duration-150 hover:border-accent/60 hover:text-accent active:scale-95"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span>Manage</span>
+          </Link>
         </div>
       </section>
 
@@ -384,7 +484,7 @@ export default function WishListClient({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search wishes by name, note, or category..."
             aria-label="Search wishes"
-            className="w-full rounded-xl border border-border bg-card py-2.5 pl-10 pr-9 text-sm text-white placeholder:text-zinc-500 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+            className="w-full rounded-xl border border-border bg-card py-2.5 pl-10 pr-9 text-sm text-white placeholder:text-zinc-500 transition focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
           />
           {searchQuery && (
             <button
@@ -405,7 +505,7 @@ export default function WishListClient({
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortOption)}
             aria-label="Sort wishes"
-            className="w-full appearance-none rounded-xl border border-border bg-card py-2.5 pl-10 pr-8 text-sm font-medium text-white focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+            className="w-full appearance-none rounded-xl border border-border bg-card py-2.5 pl-10 pr-8 text-sm font-medium text-white transition focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
           >
             <option value="priority">Sort: Priority</option>
             <option value="price_asc">Price: Low to High</option>
@@ -415,24 +515,55 @@ export default function WishListClient({
         </div>
       </div>
 
+      {/* Subtle hint when drag-to-reorder is active */}
+      {isDragEnabled && visibleWishes.length > 1 && (
+        <p className="flex items-center gap-1.5 text-xs text-zinc-500">
+          <GripVertical className="h-3.5 w-3.5 text-zinc-500" />
+          <span>
+            Tip: Drag the handle on a card to reorder wishes within the same
+            priority.
+          </span>
+          <span className="hidden md:inline">
+            {" "}
+            Press{" "}
+            <kbd className="rounded border border-zinc-700 bg-card px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">
+              N
+            </kbd>{" "}
+            to add a wish.
+          </span>
+        </p>
+      )}
+
       {/* Wishes List / Grid OR Contextual Empty State */}
       {visibleWishes.length > 0 ? (
-        <section
-          aria-label={
-            activeStatus === "wanted" ? "Wanted wishes" : "Fulfilled wishes"
-          }
-          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4"
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={handleDragEnd}
         >
-          {visibleWishes.map((wish) => (
-            <WishCard
-              key={wish.id}
-              wish={wish}
-              isBusy={busyWishId === wish.id}
-              onToggleStatus={handleToggleStatus}
-              onRequestDelete={setWishToDelete}
-            />
-          ))}
-        </section>
+          <SortableContext
+            items={visibleWishes.map((w) => w.id)}
+            strategy={rectSortingStrategy}
+          >
+            <section
+              aria-label={
+                activeStatus === "wanted" ? "Wanted wishes" : "Fulfilled wishes"
+              }
+              className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4"
+            >
+              {visibleWishes.map((wish) => (
+                <SortableWishCard
+                  key={wish.id}
+                  wish={wish}
+                  isBusy={busyWishId === wish.id}
+                  isDragEnabled={isDragEnabled}
+                  onToggleStatus={handleToggleStatus}
+                  onRequestDelete={setWishToDelete}
+                />
+              ))}
+            </section>
+          </SortableContext>
+        </DndContext>
       ) : hasActiveFilters ? (
         // Empty state: active search or category filter returned no matches
         <section className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-12 text-center">
@@ -450,7 +581,7 @@ export default function WishListClient({
           <button
             type="button"
             onClick={clearFilters}
-            className="mt-5 inline-flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-card-hover"
+            className="mt-5 inline-flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold text-white transition-all duration-150 hover:bg-card-hover active:scale-[0.98]"
           >
             Clear filters
           </button>
@@ -471,7 +602,7 @@ export default function WishListClient({
           <button
             type="button"
             onClick={() => setActiveStatus("wanted")}
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-accent-foreground transition hover:bg-accent-hover"
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-accent-foreground transition-all duration-150 hover:bg-accent-hover active:scale-[0.98]"
           >
             Back to Wanted
           </button>
@@ -487,11 +618,11 @@ export default function WishListClient({
           </h2>
           <p className="mt-2 max-w-md text-sm text-zinc-400">
             Save gift ideas, gadgets, books, or dream purchases with photos,
-            prices in ₹, and priority levels.
+            prices, and priority levels.
           </p>
           <Link
             href="/add"
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-accent-foreground transition hover:bg-accent-hover"
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-accent-foreground transition-all duration-150 hover:bg-accent-hover active:scale-[0.98]"
           >
             <Plus className="h-4 w-4" strokeWidth={2.5} />
             <span>Add your first wish</span>

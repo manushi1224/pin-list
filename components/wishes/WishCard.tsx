@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ExternalLink,
   Gift,
+  GripVertical,
   MoreVertical,
   Pencil,
   RotateCcw,
@@ -23,6 +24,9 @@ interface WishCardProps {
   isBusy: boolean;
   onToggleStatus: (wish: WishWithCategory) => void;
   onRequestDelete: (wish: WishWithCategory) => void;
+  /** Optional dnd-kit drag handle attributes + listeners */
+  dragHandleProps?: Record<string, unknown>;
+  isDragging?: boolean;
 }
 
 export default function WishCard({
@@ -30,6 +34,8 @@ export default function WishCard({
   isBusy,
   onToggleStatus,
   onRequestDelete,
+  dragHandleProps,
+  isDragging = false,
 }: WishCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
@@ -67,9 +73,13 @@ export default function WishCard({
 
   return (
     <article
-      className={`group relative flex flex-row gap-3.5 rounded-2xl border border-border bg-card p-3 transition hover:border-zinc-700 hover:bg-card-hover/60 sm:flex-col sm:gap-0 sm:p-0 ${
-        isBusy ? "pointer-events-none opacity-60" : ""
-      } ${menuOpen ? "z-30" : "z-0"}`}
+      className={`group relative flex flex-row gap-3.5 rounded-2xl border bg-card p-3 transition-all duration-200 motion-reduce:transition-none motion-reduce:transform-none sm:flex-col sm:gap-0 sm:p-0 ${
+        isDragging
+          ? "z-40 border-accent/80 shadow-2xl shadow-black/60 ring-2 ring-accent/60"
+          : "border-border hover:-translate-y-0.5 hover:border-zinc-700 hover:bg-card-hover/60 hover:shadow-lg hover:shadow-black/30"
+      } ${isBusy ? "pointer-events-none opacity-60" : ""} ${
+        menuOpen ? "z-30" : isDragging ? "z-40" : "z-0"
+      }`}
     >
       {/* Thumbnail image (square on mobile, 4:3 banner on desktop grid) */}
       <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-zinc-900 sm:h-44 sm:w-full sm:rounded-b-none sm:rounded-t-2xl">
@@ -81,7 +91,7 @@ export default function WishCard({
             loading="lazy"
             referrerPolicy="no-referrer"
             onError={() => setImageFailed(true)}
-            className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 ${
+            className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:transform-none ${
               isGot ? "opacity-75 grayscale-[30%]" : ""
             }`}
           />
@@ -103,7 +113,7 @@ export default function WishCard({
       {/* Card body */}
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 sm:p-4">
         <div className="space-y-1.5">
-          {/* Top row: Category pill + Price + Actions menu */}
+          {/* Top row: Category pill + Price + Drag Handle + Actions menu */}
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0 flex-1">
               {wish.category ? (
@@ -120,16 +130,29 @@ export default function WishCard({
                 </span>
               ) : (
                 <span className="inline-flex items-center rounded-full border border-zinc-700 bg-zinc-800/80 px-2.5 py-0.5 text-[11px] font-medium text-zinc-400">
-                  General
+                  Uncategorized
                 </span>
               )}
             </div>
 
-            <div className="flex shrink-0 items-center gap-1">
+            <div className="flex shrink-0 items-center gap-0.5">
               {formattedPrice && (
-                <span className="text-sm font-bold text-white sm:text-base">
+                <span className="mr-0.5 text-sm font-bold text-white sm:text-base">
                   {formattedPrice}
                 </span>
+              )}
+
+              {/* Drag handle (visible when sorting by Priority) */}
+              {dragHandleProps && (
+                <button
+                  type="button"
+                  {...dragHandleProps}
+                  title="Drag to reorder within this priority"
+                  aria-label={`Reorder ${wish.name}`}
+                  className="flex h-7 w-7 cursor-grab touch-none items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-800 hover:text-zinc-200 active:cursor-grabbing"
+                >
+                  <GripVertical className="h-4 w-4" />
+                </button>
               )}
 
               {/* 3-dot card actions menu */}
@@ -140,7 +163,7 @@ export default function WishCard({
                   aria-label={`Actions for ${wish.name}`}
                   aria-expanded={menuOpen}
                   aria-haspopup="menu"
-                  className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
+                  className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-zinc-800 hover:text-white active:scale-95"
                 >
                   <MoreVertical className="h-4 w-4" />
                 </button>
@@ -206,7 +229,9 @@ export default function WishCard({
           <h3
             title={wish.name}
             className={`truncate font-sans text-sm font-semibold tracking-normal sm:text-base ${
-              isGot ? "text-zinc-300 line-through decoration-zinc-500" : "text-white"
+              isGot
+                ? "text-zinc-300 line-through decoration-zinc-500"
+                : "text-white"
             }`}
           >
             {wish.name}
@@ -243,7 +268,7 @@ export default function WishCard({
               rel="noopener noreferrer"
               title="Open link"
               aria-label={`Open link for ${wish.name}`}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border bg-background/70 text-zinc-300 transition hover:border-accent/60 hover:bg-accent/15 hover:text-accent"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border bg-background/70 text-zinc-300 transition-all duration-150 hover:border-accent/60 hover:bg-accent/15 hover:text-accent active:scale-95"
             >
               <ExternalLink className="h-3.5 w-3.5" />
             </a>

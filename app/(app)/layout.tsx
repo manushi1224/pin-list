@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Sidebar from "@/components/layout/Sidebar";
 import BottomTabBar from "@/components/layout/BottomTabBar";
+import KeyboardShortcuts from "@/components/layout/KeyboardShortcuts";
 import type { Profile } from "@/types/database";
 
 export default async function AppLayout({
@@ -42,6 +43,9 @@ export default async function AppLayout({
 
   return (
     <div className="min-h-screen bg-background text-white">
+      {/* Desktop keyboard shortcut listener ("N" to add a wish) */}
+      <KeyboardShortcuts />
+
       {/* Desktop fixed left sidebar (visible at 768px and above) */}
       <Sidebar
         name={displayName}

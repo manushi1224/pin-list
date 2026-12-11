@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Heart, PlusCircle, Share2, Settings, LogOut } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -44,6 +45,7 @@ export default function Sidebar({ name, email, avatarUrl }: SidebarProps) {
     setIsSigningOut(true);
     try {
       await supabase.auth.signOut();
+      toast.success("Logged out. See you soon!");
       router.replace("/login");
       router.refresh();
     } finally {
@@ -81,14 +83,27 @@ export default function Sidebar({ name, email, avatarUrl }: SidebarProps) {
               key={item.href}
               href={item.href}
               aria-current={isActive ? "page" : undefined}
-              className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm transition ${
+              className={`flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm transition-all duration-150 active:scale-[0.98] ${
                 isActive
                   ? "bg-accent font-semibold text-accent-foreground shadow-sm"
                   : "font-medium text-zinc-300 hover:bg-card-hover hover:text-white"
               }`}
             >
-              <Icon className="h-5 w-5 shrink-0" strokeWidth={2.2} />
-              <span>{item.label}</span>
+              <span className="flex items-center gap-3">
+                <Icon className="h-5 w-5 shrink-0" strokeWidth={2.2} />
+                <span>{item.label}</span>
+              </span>
+              {item.href === "/add" && (
+                <kbd
+                  className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
+                    isActive
+                      ? "border-black/20 bg-black/10 text-accent-foreground"
+                      : "border-zinc-700 bg-background text-zinc-400"
+                  }`}
+                >
+                  N
+                </kbd>
+              )}
             </Link>
           );
         })}
@@ -123,7 +138,7 @@ export default function Sidebar({ name, email, avatarUrl }: SidebarProps) {
             disabled={isSigningOut}
             title="Log out"
             aria-label="Log out"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-zinc-400 transition hover:bg-red-500/15 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-zinc-400 transition-all duration-150 hover:bg-red-500/15 hover:text-red-300 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <LogOut className="h-4 w-4" />
           </button>

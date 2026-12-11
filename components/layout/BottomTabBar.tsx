@@ -31,7 +31,7 @@ export default function BottomTabBar() {
               key={tab.href}
               href={tab.href}
               aria-current={isActive ? "page" : undefined}
-              className={`flex items-center justify-center gap-1.5 rounded-full px-3 py-2.5 text-xs transition-all ${
+              className={`flex items-center justify-center gap-1.5 rounded-full px-3 py-2.5 text-xs transition-all duration-150 active:scale-95 ${
                 isActive
                   ? "bg-white font-semibold text-background shadow-md"
                   : "font-medium text-zinc-400 hover:text-white"

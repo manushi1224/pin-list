@@ -55,6 +55,7 @@ create table public.wishes (
   category_id uuid references public.categories(id) on delete set null,
   priority public.wish_priority not null default 'just_a_wish',
   status public.wish_status not null default 'wanted',
+  position integer not null default 0,
   created_at timestamptz not null default now()
 );
 
@@ -86,6 +87,7 @@ create table public.comments (
 create index categories_user_id_idx on public.categories(user_id);
 create index wishes_user_id_idx on public.wishes(user_id);
 create index wishes_category_id_idx on public.wishes(category_id);
+create index wishes_user_priority_position_idx on public.wishes(user_id, priority, position);
 create index shares_user_id_idx on public.shares(user_id);
 create index shares_slug_idx on public.shares(slug);
 create index comments_share_id_idx on public.comments(share_id);
