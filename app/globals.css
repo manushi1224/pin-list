@@ -3,10 +3,20 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+  }
+
   html,
   body {
     background-color: #0e0e10;
     color: #ffffff;
+  }
+
+  ::selection {
+    background-color: #f5c842;
+    color: #0e0e10;
   }
 
   /* Apply Anton font to headings by default */
@@ -29,7 +39,39 @@
   }
 }
 
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
 @layer utilities {
+  .animate-hero-rise {
+    animation: hero-rise 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .animate-hero-rise-delay {
+    animation: hero-rise 0.65s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animate-hero-rise,
+    .animate-hero-rise-delay {
+      animation: none;
+    }
+  }
+
   /* Hide scrollbars on horizontal chip rows while keeping touch/wheel scroll */
   .no-scrollbar::-webkit-scrollbar {
     display: none;

@@ -362,7 +362,7 @@ export default function WishListClient({
     <div className="relative">
       {/* Seamless warm terracotta top fade behind Header + Category Chips (no hard box seam) */}
       <div
-        className="relative overflow-hidden pb-4 md:rounded-t-3xl"
+        className="relative z-20 pb-4 md:rounded-t-3xl"
         style={{
           background:
             "linear-gradient(180deg, #C83E1B 0%, rgba(168, 52, 22, 0.55) 58%, rgba(14, 14, 16, 0) 100%)",

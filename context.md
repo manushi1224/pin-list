@@ -43,7 +43,7 @@ app/
 ├── layout.tsx                  # Root layout: Anton + Inter fonts, PWA manifest/icons/appleWebApp metadata, dark mode, Sonner Toaster
 ├── globals.css                 # Global styles, Tailwind directives & high-contrast :focus-visible rings
 ├── sw.ts                       # Serwist service worker source (app-shell precaching, defaultCache, /offline fallback)
-├── page.tsx                    # Root entry route
+├── page.tsx                    # Public WishNest product landing page (auth-aware CTA + SEO metadata)
 ├── offline/page.tsx            # Friendly dark-themed offline fallback page
 ├── login/page.tsx              # Sign-in page
 ├── auth/callback/route.ts      # Supabase OAuth / magic-link auth callback handler
@@ -82,6 +82,7 @@ app/
 
 components/
 ├── auth/                       # LoginForm, UserMenu
+├── landing/                    # LandingPage, HeroWishlistPreview, LinkAutofillPreview, ShareControlsPreview, ProductArt
 ├── layout/                     # Header, Sidebar, BottomTabBar, KeyboardShortcuts
 ├── pwa/                        # InstallAppButton (beforeinstallprompt / standalone detection)
 ├── settings/                   # SettingsClient
@@ -147,7 +148,7 @@ types/
 
 - `middleware.ts` delegates to `updateSession()` in `lib/supabase/middleware.ts`.
 - Uses `supabase.auth.getUser()` on the server (never `getSession()`).
-- **Public routes:** `/login`, `/offline`, `/auth/*`, `/w/<slug>` (including `/w/<slug>/opengraph-image`), `/api/public/*` (note: `/share` itself is protected; `manifest.json`, `sw.js`, and static assets bypass middleware).
+- **Public routes:** `/` (product landing page), `/login`, `/offline`, `/auth/*`, `/w/<slug>` (including `/w/<slug>/opengraph-image`), `/api/public/*` (note: `/share` itself is protected; `manifest.json`, `sw.js`, and static assets bypass middleware).
 - Unauthenticated requests to `/api/*` receive `401` JSON; page requests redirect to `/login` (with `?next=`).
 - Authenticated users visiting `/login` redirect to `/list`.
 
@@ -167,6 +168,7 @@ types/
 - Public read-only wishlist viewer (`/w/[slug]`) with owner header, server-enforced `hide_prices`, dynamic OpenGraph preview image (`/w/[slug]/opengraph-image`), and rate-limited visitor comments (`POST /api/public/comments`) visible & deletable in the owner's `/list`
 - Responsive dark-mode navigation shell (desktop/tablet `Sidebar` + mobile `BottomTabBar`) tuned for tablet widths (`768–1024px`)
 - Installable PWA via `@serwist/next` (`app/sw.ts`, `public/manifest.json`, `public/icons/*`, `/offline` fallback, and `InstallAppButton` in Sidebar and mobile Header)
+- Public product landing page at `/` with auth-aware CTA (`Start your wishlist` → `/login` vs. `Open my wishlist` → `/list`), live interactive `/list` category-filter preview, `/add` link auto-fill demo, `/share` privacy-toggle live preview, and PWA capability highlights
 - Accessibility & Lighthouse polish (skip-to-content link, `<main>` landmark, global `:focus-visible` accent rings, WCAG AA muted-text contrast improvements, Escape-key modal close, `decoding="async"` on images)
 
 ### Planned / Placeholder
@@ -191,3 +193,6 @@ types/
 - **2026-12-11:** Completed Phase 10 — turned WishNest into an installable PWA using `@serwist/next` + `serwist` (`app/sw.ts`, `public/manifest.json`, full PNG/maskable/Apple icon set in `public/icons/`, `/offline` fallback page, middleware exclusions), added `InstallAppButton` in Sidebar and mobile Header, improved tablet (`768–1024px`) layout spacing and grid columns, and applied accessibility & Lighthouse polish (skip link, `<main>`, global `:focus-visible` rings, contrast fixes, Escape-key handling).
 - **2026-12-11:** Redesigned the `My wishlist` (`/list`) screen to match the reference design — replaced the boxed gradient header with a seamless terracotta vertical fade behind `Header` and frosted category chips, collapsed the top chrome into a single compact utility bar (status toggle, inline budget stat, expandable search, sort), and redesigned `WishCard` + `WishListSkeleton` with borderless `#1C1C1F` surfaces, solid high-contrast category pills, subtle priority dots, and sentence-case `Anton` headings.
 - **2026-12-11:** Rolled the unified borderless design system across all remaining screens — unified `Sidebar` with `BottomTabBar`'s white active pill and sentence-case `WishNest` wordmark, warmed `dream-big` priority to `#EC6B8B`, redesigned `Add/Edit wish` (`WishForm`, `PriorityPicker`, `PhotoUploadField`, `WishFormSkeleton`) on pure `#0E0E10` with borderless `#1C1C1F` fields and solid photo dropzone, added a live wish thumbnail preview strip and flat access toggles to `/share`, and aligned `/w/[slug]`, `/settings`, `/login`, and `/offline` to the same visual language.
+- **2026-12-11:** Fixed the profile dropdown clipping in `WishListClient` by removing `overflow-hidden` and adding `z-20` on the terracotta top-fade header wrapper.
+- **2026-12-11:** Added `plan.md` at the repository root outlining the architecture, middleware changes, interactive product previews, and implementation checklist for a public WishNest product landing page at `/`.
+- **2026-12-11:** Implemented the public WishNest product landing page at `/` (`app/page.tsx`, `components/landing/LandingPage.tsx`, `HeroWishlistPreview.tsx`, `LinkAutofillPreview.tsx`, `ShareControlsPreview.tsx`, `ProductArt.tsx`), opened `/` in `lib/supabase/middleware.ts` while keeping private routes protected, and added `color-scheme: dark`, yellow `::selection`, and `prefers-reduced-motion`-safe hero entrance styles in `app/globals.css`.
