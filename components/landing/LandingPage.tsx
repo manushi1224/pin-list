@@ -80,7 +80,7 @@ export default function LandingPage({ isAuthenticated }: LandingPageProps) {
             className="inline-flex min-h-[44px] items-center gap-1.5 group"
           >
             <span className="font-display text-2xl leading-none text-white transition-colors duration-150 group-hover:text-accent">
-              WishNest
+              Pinlist
             </span>
             <span
               aria-hidden="true"
@@ -175,7 +175,7 @@ export default function LandingPage({ isAuthenticated }: LandingPageProps) {
               </div>
             </div>
 
-            {/* Right column: Live Interactive WishNest App Frame */}
+            {/* Right column: Live Interactive Pinlist App Frame */}
             <div className="animate-hero-rise-delay">
               <HeroWishlistPreview />
             </div>
@@ -195,7 +195,7 @@ export default function LandingPage({ isAuthenticated }: LandingPageProps) {
               </h2>
               <p className="text-base leading-relaxed text-zinc-300">
                 Drop any store URL into{" "}
-                <span translate="no">WishNest</span> and it pulls the product
+                <span translate="no">Pinlist</span> and it pulls the product
                 name, price, short note, and photo in seconds.
               </p>
               <ul className="space-y-3 pt-1 text-sm text-zinc-300">
@@ -374,7 +374,7 @@ export default function LandingPage({ isAuthenticated }: LandingPageProps) {
                   Works like an app everywhere
                 </h2>
                 <p className="text-base leading-relaxed text-zinc-300">
-                  Add <span translate="no">WishNest</span> to your phone home
+                  Add <span translate="no">Pinlist</span> to your phone home
                   screen or keep it pinned on desktop. No app store download
                   required.
                 </p>
@@ -439,7 +439,7 @@ export default function LandingPage({ isAuthenticated }: LandingPageProps) {
             className="inline-flex items-baseline gap-1.5"
           >
             <span className="font-display text-xl leading-none text-white">
-              WishNest
+              Pinlist
             </span>
             <span
               aria-hidden="true"

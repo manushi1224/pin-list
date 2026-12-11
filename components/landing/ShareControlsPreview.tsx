@@ -111,7 +111,7 @@ export default function ShareControlsPreview() {
               4 products
             </span>
             <span className="text-xs font-medium text-white/85">
-              wishnest.app/w/ananya-bday
+              pinlist.app/w/ananya-bday
             </span>
           </div>
 

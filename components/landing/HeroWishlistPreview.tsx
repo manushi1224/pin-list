@@ -81,7 +81,7 @@ export default function HeroWishlistPreview() {
   return (
     <div
       className="relative mx-auto w-full max-w-[440px] overflow-hidden rounded-[2rem] bg-background shadow-[0_32px_80px_-20px_rgba(0,0,0,0.85)] ring-1 ring-white/[0.08]"
-      aria-label="Interactive WishNest wishlist preview"
+      aria-label="Interactive Pinlist wishlist preview"
     >
       {/* Signature terracotta vertical fade header matching /list */}
       <div

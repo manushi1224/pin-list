@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import LoginForm from "@/components/auth/LoginForm";
 
 export const metadata: Metadata = {
-  title: "Log in — WishNest",
-  description: "Sign in to manage and share your WishNest wishlist.",
+  title: "Log in — Pinlist",
+  description: "Sign in to manage and share your Pinlist wishlist.",
 };
 
 interface LoginPageProps {
@@ -27,7 +27,7 @@ export default function LoginPage({ searchParams }: LoginPageProps) {
         <header className="text-center">
           <div className="inline-flex items-baseline gap-1.5">
             <span className="font-display text-2xl leading-none text-white">
-              WishNest
+              Pinlist
             </span>
             <span
               aria-hidden="true"

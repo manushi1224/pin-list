@@ -27,17 +27,17 @@ const siteUrl =
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  applicationName: "WishNest",
+  applicationName: "Pinlist",
   title: {
-    default: "WishNest — Your Personal Wishlist",
-    template: "%s | WishNest",
+    default: "Pinlist — Your Personal Wishlist",
+    template: "%s | Pinlist",
   },
   description: "Save, organize, and share your wishes with friends.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "WishNest",
+    title: "Pinlist",
   },
   icons: {
     icon: [

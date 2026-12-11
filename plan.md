@@ -1,6 +1,6 @@
-# WishNest — Product Landing Page Plan (`plan.md`)
+# Pinlist — Product Landing Page Plan (`plan.md`)
 
-> Implementation blueprint for a public, anti-slop product landing page at `/` that shows what **WishNest** does using real product UI, plain copy, and the exact borderless dark + warm terracotta design system used across the app.
+> Implementation blueprint for a public, anti-slop product landing page at `/` that shows what **Pinlist** does using real product UI, plain copy, and the exact borderless dark + warm terracotta design system used across the app.
 
 ---
 
@@ -11,7 +11,7 @@
 - **Primary action (CTA):** `Start your wishlist` (links to `/login`; if already signed in, shows `Open my wishlist` → `/list`).
 - **Secondary action:** `See how it works` (smooth anchor to `#product-walkthrough`) or `Try live demo` (optional read-only sample preview).
 - **Anti-slop rules (non-negotiable):**
-  - Show **real WishNest UI** built with actual HTML/Tailwind components (live interactive wish cards, category pills, link auto-fill preview, share thumbnail strip)—no generic stock illustrations, no fake 3D blobs, no `Sparkles` icons.
+  - Show **real Pinlist UI** built with actual HTML/Tailwind components (live interactive wish cards, category pills, link auto-fill preview, share thumbnail strip)—no generic stock illustrations, no fake 3D blobs, no `Sparkles` icons.
   - **No invented social proof** (no fake user counts, no made-up testimonials, no fake press logos).
   - **No nested `border border-border` boxes**—use surface contrast (`#0E0E10` canvas, `#1C1C1F` cards, `#232328` hover) matching the redesigned app.
   - **No violet/lavender** anywhere in the design. Stick strictly to `#0E0E10`, `#1C1C1F`, `#C83E1B` terracotta fade, `#F5C842` yellow CTA, and crisp white active pills.
@@ -40,7 +40,7 @@ Currently `/` redirects immediately to `/list`, and logged-out users are redirec
 Keep every section focused on **one clear idea**, aligned to a single `max-w-6xl mx-auto px-5 sm:px-6 lg:px-8` container so left and right edges stay equal across all viewports (`1440`, `1024`, `768`, `390`).
 
 ### Section 0 — Top Navigation Bar (Minimal, Sticky/Clean)
-- **Left:** `WishNest` wordmark (`font-display text-2xl` + small `#F5C842` dot—matching `Sidebar.tsx`).
+- **Left:** `Pinlist` wordmark (`font-display text-2xl` + small `#F5C842` dot—matching `Sidebar.tsx`).
 - **Center (desktop):** 3 quiet anchor links: `Features` (`#features`), `Sharing` (`#sharing`), `Install app` (`#pwa`).
 - **Right:**
   - Signed out: `Log in` (text link → `/login`) + `Start your wishlist` (yellow `#F5C842` pill button → `/login`).
@@ -59,15 +59,15 @@ Keep every section focused on **one clear idea**, aligned to a single `max-w-6xl
     - Primary: `Start your wishlist` (`rounded-full bg-accent text-accent-foreground`)
     - Secondary: `See how it works` (`rounded-full bg-white/10 text-white backdrop-blur-md`)
 - **Right column (Live Interactive Product Preview — the Hero Subject):**
-  - A sleek, realistic **WishNest app frame** (styled like the actual `/list` screen—NOT a static placeholder image!) where visitors can actually **click the category filter pills** (`All`, `Home 🏠`, `Electronics 🎧`, `Books 📚`) and watch 3–4 realistic sample wish cards filter live!
+  - A sleek, realistic **Pinlist app frame** (styled like the actual `/list` screen—NOT a static placeholder image!) where visitors can actually **click the category filter pills** (`All`, `Home 🏠`, `Electronics 🎧`, `Books 📚`) and watch 3–4 realistic sample wish cards filter live!
   - Uses the exact borderless `#1C1C1F` card anatomy: crisp thumbnail, solid high-contrast category pill, 1-line title, 1-line note, formatted price (`₹2,499`, `₹8,990`), and quiet priority dot.
   - Note: Use clean, real product-style imagery or crisp SVG/CSS product visuals that always render reliably at every viewport (no broken external URLs).
 
 ### Section 2 — Paste a Link, Done (`#features` — Link Auto-Fill Showcase)
-- **One idea:** Adding a wish takes seconds—paste a store URL and WishNest pulls the title, price, description, and product photo automatically.
+- **One idea:** Adding a wish takes seconds—paste a store URL and Pinlist pulls the title, price, description, and product photo automatically.
 - **Layout:** 2-column split (visual on left, copy on right on desktop; text-first on mobile).
 - **Visual (Real UI Fragment):**
-  - Interactive mini-demo of the `/add` screen: 2–3 clickable sample store pills (e.g., `"Headphones link"`, `"Desk lamp link"`, `"Coffee grinder link"`) that populate a realistic borderless `#1C1C1F` WishNest form preview showing the URL bar, auto-filled title/price/photo, and priority pills.
+  - Interactive mini-demo of the `/add` screen: 2–3 clickable sample store pills (e.g., `"Headphones link"`, `"Desk lamp link"`, `"Coffee grinder link"`) that populate a realistic borderless `#1C1C1F` Pinlist form preview showing the URL bar, auto-filled title/price/photo, and priority pills.
 - **Copy:**
   - `h2`: `Paste a link, skip the typing`
   - 2 short bullet facts: automatic title/price/photo extraction, plus manual photo upload with instant browser compression for in-store finds.
@@ -95,7 +95,7 @@ Keep every section focused on **one clear idea**, aligned to a single `max-w-6xl
   - `h2`: `Ready for your next wish?`
   - Short 1-line subcopy: `Create your free list in under a minute.`
   - Primary yellow pill button: `Start your wishlist` → `/login` (or `Open my wishlist` → `/list`).
-- **Footer:** Clean single-row border-top (`border-white/[0.06]`) with `WishNest` wordmark on the left and minimal links (`Log in`, `Features`, `Sharing`) on the right.
+- **Footer:** Clean single-row border-top (`border-white/[0.06]`) with `Pinlist` wordmark on the left and minimal links (`Log in`, `Features`, `Sharing`) on the right.
 
 ---
 
@@ -127,7 +127,7 @@ components/
    - [ ] Create `LinkAutofillPreview.tsx` with 3 clickable product URLs that demonstrate instant field auto-fill.
    - [ ] Create `ShareControlsPreview.tsx` with working `Hide prices` and `Allow commenting` switches that live-update the preview card.
 3. **Assemble `LandingPage.tsx`**
-   - [ ] Build sticky/clean top navbar with `WishNest` wordmark and auth-aware CTA.
+   - [ ] Build sticky/clean top navbar with `Pinlist` wordmark and auth-aware CTA.
    - [ ] Build Hero section with seamless terracotta vertical fade (`#C83E1B` → `#0E0E10`) and equal container edges (`max-w-6xl`).
    - [ ] Build Link Auto-Fill, 3-Card Feature Strip, Share Control, PWA Strip, Final CTA, and Footer sections.
    - [ ] Verify mobile (`390px`), tablet (`768px`, `1024px`), and desktop (`1440px`) responsiveness, `44px` tap targets, and `motion-reduce` support.

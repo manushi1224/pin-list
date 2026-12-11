@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { getPublicShareBySlug } from "@/lib/public-share";
 
-export const alt = "Shared Wishlist on WishNest";
+export const alt = "Shared Wishlist on Pinlist";
 export const size = {
   width: 1200,
   height: 630,
@@ -19,12 +19,12 @@ export default async function OpenGraphImage({
 }) {
   const data = await getPublicShareBySlug(params.slug);
 
-  const ownerName = data?.owner.name ?? "WishNest";
+  const ownerName = data?.owner.name ?? "Pinlist";
   const wishCount = data?.wishes.length ?? 0;
   const wishWord = wishCount === 1 ? "wish" : "wishes";
   const headline = data
     ? `${ownerName}'s Wishlist`
-    : "WishNest — Personal Wishlist";
+    : "Pinlist — Personal Wishlist";
   const subtitle = data
     ? `${wishCount} ${wishWord} shared with you · Tap to browse`
     : "Save, organize, and share your wishes with friends.";
@@ -67,7 +67,7 @@ export default async function OpenGraphImage({
               letterSpacing: "0.06em",
             }}
           >
-            <span>✨ WISHNEST</span>
+            <span>✨ PINLIST</span>
           </div>
 
           <div

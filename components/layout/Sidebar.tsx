@@ -66,7 +66,7 @@ export default function Sidebar({ name, email, avatarUrl }: SidebarProps) {
           className="inline-flex items-baseline gap-1.5 group"
         >
           <span className="font-display text-[1.75rem] leading-none text-white transition group-hover:text-accent">
-            WishNest
+            Pinlist
           </span>
           <span
             aria-hidden="true"

@@ -20,7 +20,7 @@ export default function OfflinePage() {
         </h1>
 
         <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-          WishNest needs an internet connection to load fresh wishes. Check your
+          Pinlist needs an internet connection to load fresh wishes. Check your
           connection and try again.
         </p>
 

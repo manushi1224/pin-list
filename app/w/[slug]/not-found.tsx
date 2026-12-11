@@ -19,7 +19,7 @@ export default function PublicWishlistNotFound() {
           href="/login"
           className="mt-6 inline-flex items-center justify-center rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-accent-foreground transition hover:bg-accent-hover"
         >
-          Go to WishNest
+          Go to Pinlist
         </Link>
       </div>
     </div>

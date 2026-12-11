@@ -20,7 +20,7 @@ export async function generateMetadata({
 
   if (!data) {
     return {
-      title: "Wishlist not found — WishNest",
+      title: "Wishlist not found — Pinlist",
       description: "This shared wishlist link is unavailable or has been disabled.",
       robots: { index: false, follow: false },
     };
@@ -28,11 +28,11 @@ export async function generateMetadata({
 
   const wishCount = data.wishes.length;
   const wishWord = wishCount === 1 ? "wish" : "wishes";
-  const title = `${data.owner.name}'s Wishlist — WishNest`;
+  const title = `${data.owner.name}'s Wishlist — Pinlist`;
   const description =
     wishCount > 0
-      ? `Browse ${data.owner.name}'s ${wishCount} ${wishWord} on WishNest. No account needed!`
-      : `Check out ${data.owner.name}'s wishlist on WishNest.`;
+      ? `Browse ${data.owner.name}'s ${wishCount} ${wishWord} on Pinlist. No account needed!`
+      : `Check out ${data.owner.name}'s wishlist on Pinlist.`;
 
   const ogImageUrl = `/w/${data.share.slug}/opengraph-image`;
 
@@ -43,14 +43,14 @@ export async function generateMetadata({
       title,
       description,
       type: "website",
-      siteName: "WishNest",
+      siteName: "Pinlist",
       url: `/w/${data.share.slug}`,
       images: [
         {
           url: ogImageUrl,
           width: 1200,
           height: 630,
-          alt: `${data.owner.name}'s Wishlist on WishNest`,
+          alt: `${data.owner.name}'s Wishlist on Pinlist`,
         },
       ],
     },

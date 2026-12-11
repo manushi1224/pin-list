@@ -3,19 +3,19 @@ import { createClient } from "@/lib/supabase/server";
 import LandingPage from "@/components/landing/LandingPage";
 
 export const metadata: Metadata = {
-  title: "WishNest — Your wishes in one place",
+  title: "Pinlist — Your wishes in one place",
   description:
     "Save products from any store, organize them by category and priority, track your budget, and share one clean link with friends—no login required for visitors.",
   openGraph: {
-    title: "WishNest — Your wishes in one place",
+    title: "Pinlist — Your wishes in one place",
     description:
       "Save products from any store, organize them by category and priority, and share one clean link with friends.",
     type: "website",
-    siteName: "WishNest",
+    siteName: "Pinlist",
   },
   twitter: {
     card: "summary_large_image",
-    title: "WishNest — Your wishes in one place",
+    title: "Pinlist — Your wishes in one place",
     description:
       "Save products from any store, organize them by category and priority, and share one clean link with friends.",
   },

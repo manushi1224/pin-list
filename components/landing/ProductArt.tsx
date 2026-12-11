@@ -12,7 +12,7 @@ interface ProductArtProps {
 
 /**
  * Studio-lit vector product thumbnails that match the crisp square product
- * photography in WishNest cards and never fail to load across viewports.
+ * photography in Pinlist cards and never fail to load across viewports.
  */
 export default function ProductArt({ id, className = "h-full w-full" }: ProductArtProps) {
   switch (id) {

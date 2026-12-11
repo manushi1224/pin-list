@@ -1,6 +1,6 @@
 {
-  "name": "WishNest — Your Personal Wishlist",
-  "short_name": "WishNest",
+  "name": "Pinlist — Your Personal Wishlist",
+  "short_name": "Pinlist",
   "description": "Save, organize, prioritize, and share your wishes with friends and family.",
   "start_url": "/list",
   "scope": "/",

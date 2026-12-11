@@ -1,12 +1,12 @@
-# WishNest — Project Context
+# Pinlist — Project Context
 
-> Living context document for the **WishNest** (`wish_waves`) repository. Keep this file up to date after completing meaningful changes.
+> Living context document for the **Pinlist** (`wish_waves`) repository. Keep this file up to date after completing meaningful changes.
 
 ---
 
 ## 1. Overview
 
-**WishNest** is a personal wishlist web application where users can save, organize, prioritize, and share wishes with friends and family.
+**Pinlist** is a personal wishlist web application where users can save, organize, prioritize, and share wishes with friends and family.
 
 - **Package name:** `my-wishlist` (`v0.1.0`)
 - **Workspace root:** `d:\Manushi-Delete-Later\wish_waves`
@@ -43,7 +43,7 @@ app/
 ├── layout.tsx                  # Root layout: Anton + Inter fonts, PWA manifest/icons/appleWebApp metadata, dark mode, Sonner Toaster
 ├── globals.css                 # Global styles, Tailwind directives & high-contrast :focus-visible rings
 ├── sw.ts                       # Serwist service worker source (app-shell precaching, defaultCache, /offline fallback)
-├── page.tsx                    # Public WishNest product landing page (auth-aware CTA + SEO metadata)
+├── page.tsx                    # Public Pinlist product landing page (auth-aware CTA + SEO metadata)
 ├── offline/page.tsx            # Friendly dark-themed offline fallback page
 ├── login/page.tsx              # Sign-in page
 ├── auth/callback/route.ts      # Supabase OAuth / magic-link auth callback handler
@@ -196,3 +196,4 @@ types/
 - **2026-12-11:** Fixed the profile dropdown clipping in `WishListClient` by removing `overflow-hidden` and adding `z-20` on the terracotta top-fade header wrapper.
 - **2026-12-11:** Added `plan.md` at the repository root outlining the architecture, middleware changes, interactive product previews, and implementation checklist for a public WishNest product landing page at `/`.
 - **2026-12-11:** Implemented the public WishNest product landing page at `/` (`app/page.tsx`, `components/landing/LandingPage.tsx`, `HeroWishlistPreview.tsx`, `LinkAutofillPreview.tsx`, `ShareControlsPreview.tsx`, `ProductArt.tsx`), opened `/` in `lib/supabase/middleware.ts` while keeping private routes protected, and added `color-scheme: dark`, yellow `::selection`, and `prefers-reduced-motion`-safe hero entrance styles in `app/globals.css`.
+- **2026-12-11:** Renamed the app brand from **WishNest** to **Pinlist** across all app routes, metadata, OpenGraph images, landing page components, sidebar, PWA manifest/install prompts, share messages, `plan.md`, and `context.md`.

@@ -225,14 +225,14 @@ export default function ShareClient({
   // Pre-filled share URLs for WhatsApp and native Email (mailto:)
   const whatsappUrl = useMemo(() => {
     if (!shareUrl) return "#";
-    const text = `Check out my wishlist on WishNest:\n${shareUrl}`;
+    const text = `Check out my wishlist on Pinlist:\n${shareUrl}`;
     return `https://wa.me/?text=${encodeURIComponent(text)}`;
   }, [shareUrl]);
 
   const mailtoUrl = useMemo(() => {
     if (!shareUrl) return "#";
-    const subject = `${ownerName}'s Wishlist on WishNest`;
-    const body = `Hi!\n\nHere's my wishlist on WishNest:\n${shareUrl}\n\nNo account needed to browse.`;
+    const subject = `${ownerName}'s Wishlist on Pinlist`;
+    const body = `Hi!\n\nHere's my wishlist on Pinlist:\n${shareUrl}\n\nNo account needed to browse.`;
     return `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   }, [ownerName, shareUrl]);
 

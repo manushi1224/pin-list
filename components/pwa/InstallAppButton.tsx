@@ -54,7 +54,7 @@ export default function InstallAppButton({
     function handleAppInstalled() {
       setIsInstalled(true);
       setDeferredPrompt(null);
-      toast.success("WishNest installed! You can launch it from your home screen.");
+      toast.success("Pinlist installed! You can launch it from your home screen.");
     }
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
@@ -97,7 +97,7 @@ export default function InstallAppButton({
         type="button"
         onClick={handleInstallClick}
         disabled={isPrompting}
-        aria-label="Install WishNest app"
+        aria-label="Install Pinlist app"
         className={`inline-flex items-center gap-1.5 rounded-full border border-accent/60 bg-accent px-3 py-1.5 text-xs font-semibold text-accent-foreground shadow-sm transition hover:bg-accent-hover active:scale-95 disabled:opacity-60 ${className}`}
       >
         <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -111,7 +111,7 @@ export default function InstallAppButton({
       type="button"
       onClick={handleInstallClick}
       disabled={isPrompting}
-      aria-label="Install WishNest app"
+      aria-label="Install Pinlist app"
       className={`flex w-full items-center justify-center gap-2 rounded-xl border border-accent/40 bg-accent/15 px-3.5 py-2.5 text-xs font-semibold text-accent transition hover:bg-accent hover:text-accent-foreground active:scale-[0.98] disabled:opacity-60 ${className}`}
     >
       <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
