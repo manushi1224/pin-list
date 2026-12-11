@@ -8,7 +8,6 @@ import {
   ImagePlus,
   Loader2,
   RefreshCw,
-  Sparkles,
   Trash2,
   UploadCloud,
   X,
@@ -384,8 +383,8 @@ export default function PhotoUploadField({
     <div className="space-y-2.5">
       {/* Header row */}
       <div className="flex items-center justify-between gap-2">
-        <span className="block text-sm font-medium text-zinc-200">
-          Photo <span className="font-normal text-zinc-500">(optional)</span>
+        <span className="block text-xs font-medium text-zinc-400">
+          Photo
         </span>
 
         {safeCurrentUrl && !isUploading && (
@@ -393,10 +392,10 @@ export default function PhotoUploadField({
             type="button"
             disabled={disabled}
             onClick={handleRemove}
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-zinc-400 transition hover:bg-zinc-800 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-zinc-400 transition hover:bg-white/[0.06] hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Trash2 className="h-3.5 w-3.5" />
-            <span>Remove photo</span>
+            <span>Remove</span>
           </button>
         )}
       </div>
@@ -426,23 +425,22 @@ export default function PhotoUploadField({
 
       {/* Link preview image suggestion ("Use this image") */}
       {showSuggestedBanner && safeSuggestedUrl && (
-        <div className="flex items-center gap-3 rounded-2xl border border-accent/35 bg-accent/10 p-3">
+        <div className="flex items-center gap-3 rounded-2xl bg-card p-3 ring-1 ring-accent/40">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={safeSuggestedUrl}
             alt="Product image found from link"
             referrerPolicy="no-referrer"
             onError={() => setSuggestedFailed(true)}
-            className="h-14 w-14 shrink-0 rounded-xl bg-zinc-900 object-cover ring-1 ring-white/10"
+            className="h-14 w-14 shrink-0 rounded-xl bg-zinc-900 object-cover"
           />
 
           <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-accent">
-              <Sparkles className="h-3.5 w-3.5 shrink-0" />
-              <span>Image found from link</span>
+            <p className="text-xs font-semibold text-white">
+              Product photo found
             </p>
-            <p className="mt-0.5 text-xs text-zinc-300">
-              Use the product photo automatically, or upload your own below.
+            <p className="mt-0.5 text-xs text-zinc-400">
+              Use this image from the link, or upload your own below.
             </p>
           </div>
 
@@ -451,10 +449,10 @@ export default function PhotoUploadField({
               type="button"
               disabled={disabled}
               onClick={handleUseSuggested}
-              className="inline-flex items-center gap-1 rounded-xl bg-accent px-3 py-1.5 text-xs font-semibold text-accent-foreground transition hover:bg-accent-hover disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-accent-foreground transition hover:bg-accent-hover disabled:opacity-50"
             >
               <Check className="h-3.5 w-3.5" />
-              <span>Use this image</span>
+              <span>Use</span>
             </button>
 
             {onDismissSuggestedImage && (
@@ -463,7 +461,7 @@ export default function PhotoUploadField({
                 disabled={disabled}
                 onClick={onDismissSuggestedImage}
                 aria-label="Dismiss suggested image"
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition hover:bg-black/30 hover:text-white"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/[0.08] hover:text-white"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -474,14 +472,14 @@ export default function PhotoUploadField({
 
       {/* Main area: Uploading -> Preview -> Empty Dropzone */}
       {isUploading ? (
-        <div className="rounded-2xl border border-accent/40 bg-background/60 p-4">
+        <div className="rounded-2xl bg-card p-4 ring-1 ring-accent/40">
           <div className="flex items-center gap-4">
             {localPreviewUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={localPreviewUrl}
                 alt="Uploading preview"
-                className="h-20 w-20 shrink-0 rounded-xl bg-zinc-900 object-cover opacity-80 ring-1 ring-border"
+                className="h-20 w-20 shrink-0 rounded-xl bg-zinc-900 object-cover opacity-80"
               />
             ) : (
               <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-zinc-800/80 text-accent">
@@ -503,7 +501,7 @@ export default function PhotoUploadField({
                 <button
                   type="button"
                   onClick={cancelUpload}
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
+                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-zinc-400 transition hover:bg-white/[0.08] hover:text-white"
                 >
                   <X className="h-3.5 w-3.5" />
                   <span>Cancel</span>
@@ -516,17 +514,13 @@ export default function PhotoUploadField({
                 aria-valuenow={progress}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                className="h-2 w-full overflow-hidden rounded-full bg-zinc-800"
+                className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800"
               >
                 <div
                   style={{ width: `${Math.max(8, progress)}%` }}
                   className="h-full rounded-full bg-accent transition-all duration-200 ease-out"
                 />
               </div>
-
-              <p className="text-xs text-zinc-400">
-                Optimizing to max 1000px JPEG to keep uploads fast.
-              </p>
             </div>
           </div>
         </div>
@@ -535,10 +529,8 @@ export default function PhotoUploadField({
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
-          className={`overflow-hidden rounded-2xl border transition ${
-            isDragging
-              ? "border-accent bg-accent/10 ring-2 ring-accent/30"
-              : "border-border bg-background/60"
+          className={`overflow-hidden rounded-2xl transition ${
+            isDragging ? "bg-accent/10 ring-2 ring-accent/50" : "bg-card"
           }`}
         >
           <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
@@ -549,10 +541,10 @@ export default function PhotoUploadField({
                 alt={wishName.trim() || "Wish photo preview"}
                 referrerPolicy="no-referrer"
                 onError={() => setPreviewFailed(true)}
-                className="h-40 w-full shrink-0 rounded-xl bg-zinc-900 object-cover ring-1 ring-border sm:h-28 sm:w-28"
+                className="h-40 w-full shrink-0 rounded-xl bg-zinc-900 object-cover sm:h-24 sm:w-24"
               />
             ) : (
-              <div className="flex h-28 w-full shrink-0 flex-col items-center justify-center gap-1 rounded-xl bg-zinc-900 text-zinc-400 sm:w-28">
+              <div className="flex h-24 w-full shrink-0 flex-col items-center justify-center gap-1 rounded-xl bg-zinc-900 text-zinc-400 sm:w-24">
                 <AlertCircle className="h-5 w-5 text-amber-400" />
                 <span className="text-[11px]">Preview error</span>
               </div>
@@ -565,13 +557,9 @@ export default function PhotoUploadField({
                     ? "Couldn't load this image preview"
                     : "Photo attached"}
                 </p>
-                <p className="mt-0.5 text-xs text-zinc-400">
-                  {previewFailed
-                    ? "Try uploading a photo from your device instead."
-                    : sizeInfo
-                      ? sizeInfo
-                      : "Drag a new image here or tap Replace to change it."}
-                </p>
+                {sizeInfo && !previewFailed && (
+                  <p className="mt-0.5 text-xs text-zinc-400">{sizeInfo}</p>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -579,17 +567,17 @@ export default function PhotoUploadField({
                   type="button"
                   disabled={disabled}
                   onClick={openFilePicker}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-zinc-200 transition hover:border-accent/60 hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-white/[0.14] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
-                  <span>Replace photo</span>
+                  <span>Replace</span>
                 </button>
 
                 <button
                   type="button"
                   disabled={disabled}
                   onClick={handleRemove}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-background/80 px-3.5 py-2 text-xs font-semibold text-zinc-300 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-zinc-400 transition hover:bg-red-500/10 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   <span>Remove</span>
@@ -613,41 +601,26 @@ export default function PhotoUploadField({
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           aria-disabled={disabled}
-          className={`group flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-7 text-center transition focus:outline-none focus:ring-2 focus:ring-accent ${
+          className={`group flex cursor-pointer flex-col items-center justify-center rounded-2xl px-4 py-10 text-center transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
             isDragging
-              ? "border-accent bg-accent/10"
-              : "border-zinc-700/90 bg-background/50 hover:border-accent/60 hover:bg-background/80"
+              ? "bg-accent/10 ring-2 ring-accent/60"
+              : "bg-card hover:bg-[#222227]"
           } ${disabled ? "pointer-events-none opacity-60" : ""}`}
         >
-          <div
-            className={`flex h-12 w-12 items-center justify-center rounded-2xl transition ${
-              isDragging
-                ? "bg-accent text-accent-foreground"
-                : "bg-zinc-800/90 text-zinc-300 group-hover:bg-accent/15 group-hover:text-accent"
-            }`}
-          >
-            {isDragging ? (
-              <UploadCloud className="h-6 w-6" />
-            ) : (
-              <ImagePlus className="h-6 w-6" />
-            )}
-          </div>
+          {isDragging ? (
+            <UploadCloud className="h-7 w-7 text-accent" />
+          ) : (
+            <ImagePlus className="h-7 w-7 text-zinc-400 transition group-hover:text-white" />
+          )}
 
-          <p className="mt-3 text-sm font-semibold text-white">
+          <p className="mt-2.5 text-sm font-medium text-zinc-300 group-hover:text-white">
             {isDragging ? "Drop photo to upload" : "Add a photo"}
           </p>
 
-          <p className="mt-1 hidden text-xs text-zinc-400 sm:block">
-            Drag and drop an image here, or click to browse
-          </p>
-          <p className="mt-1 text-xs text-zinc-400 sm:hidden">
-            Tap to pick from your gallery or take a photo
-          </p>
-
-          {/* Dedicated mobile buttons for one-tap Gallery vs Camera */}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2 sm:hidden">
-            <span className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200">
-              <ImagePlus className="h-3.5 w-3.5 text-accent" />
+          {/* Dedicated mobile shortcut for Camera */}
+          <div className="mt-4 flex items-center justify-center gap-2 sm:hidden">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.07] px-3.5 py-1.5 text-xs font-medium text-zinc-200">
+              <ImagePlus className="h-3.5 w-3.5 text-zinc-300" />
               <span>Gallery</span>
             </span>
 
@@ -658,16 +631,12 @@ export default function PhotoUploadField({
                 event.stopPropagation();
                 openCameraPicker();
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 transition active:bg-zinc-700"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.07] px-3.5 py-1.5 text-xs font-medium text-zinc-200 transition active:bg-white/[0.14]"
             >
-              <Camera className="h-3.5 w-3.5 text-accent" />
+              <Camera className="h-3.5 w-3.5 text-zinc-300" />
               <span>Camera</span>
             </button>
           </div>
-
-          <p className="mt-3 text-[11px] text-zinc-500">
-            JPG, PNG, or WebP · Auto-compressed to max 1000px
-          </p>
         </div>
       )}
 

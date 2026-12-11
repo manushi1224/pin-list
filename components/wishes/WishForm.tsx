@@ -14,7 +14,6 @@ import {
   ExternalLink,
   Link2,
   Loader2,
-  Sparkles,
   Wand2,
 } from "lucide-react";
 import { createWish, updateWish } from "@/app/(app)/wish/actions";
@@ -346,426 +345,399 @@ export default function WishForm({
   const formDisabled = isSubmitting || isUploadingPhoto;
 
   return (
-    <div className="min-h-[calc(100vh-7rem)] w-full md:min-h-0 md:py-2">
-      {/* Full-screen on mobile; centered dark card on desktop */}
-      <div className="mx-auto w-full md:max-w-2xl md:overflow-hidden md:rounded-2xl md:border md:border-border md:bg-card md:shadow-2xl">
-        {/* Warm orange-to-red gradient header */}
-        <header className="relative overflow-hidden bg-header-gradient px-4 pb-6 pt-5 sm:px-6 md:px-8 md:py-6">
-          <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
+    <div className="mx-auto w-full max-w-2xl px-5 pb-10 pt-6 sm:px-6 md:px-7 md:pt-7">
+      {/* Pure dark header — matches reference "Add a wish" (no gradient banner, no boxed card) */}
+      <header className="mb-6">
+        <Link
+          href="/list"
+          className="mb-3 inline-flex items-center gap-1.5 text-xs font-medium text-zinc-400 transition hover:text-white"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>Back to list</span>
+        </Link>
 
-          <div className="relative flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <Link
-                href="/list"
-                className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-black/25 px-3 py-1.5 text-xs font-medium text-white/90 backdrop-blur-sm transition hover:bg-black/40 hover:text-white"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Back to list</span>
-              </Link>
+        <h1 className="font-display text-[2.5rem] leading-none text-white sm:text-5xl">
+          {isEdit ? "Edit wish" : "Add a wish"}
+        </h1>
+      </header>
 
-              <h1 className="font-display text-3xl tracking-wide text-white sm:text-4xl">
-                {isEdit ? "EDIT WISH" : "ADD A WISH"}
-              </h1>
-              <p className="mt-1 text-sm text-orange-100/85">
-                {isEdit
-                  ? "Update the details, photo, price, or priority of your wish."
-                  : "Paste a product link to auto-fill details, or enter them manually."}
-              </p>
-            </div>
+      {/* Form body */}
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        className="space-y-5"
+      >
+        {/* Load or submit error banner */}
+        {(loadError || submitError) && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-200 ring-1 ring-red-500/30"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+            <span>{submitError ?? loadError}</span>
+          </div>
+        )}
 
-            <div className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-black/20 text-accent backdrop-blur-sm sm:flex">
-              <Sparkles className="h-6 w-6" />
+        {/* Inline Category Row (matches reference: "Category:" on left, compact dark pill on right) */}
+        <div className="flex items-center justify-between gap-4">
+          <label
+            htmlFor="wish-category"
+            className="text-sm font-medium text-zinc-300"
+          >
+            Category:
+          </label>
+          <div className="relative min-w-[180px] max-w-[260px] flex-1 sm:flex-none">
+            <select
+              id="wish-category"
+              disabled={isSubmitting}
+              {...register("category_id")}
+              className="w-full appearance-none rounded-full bg-card py-2 pl-4 pr-9 text-xs font-medium text-white transition hover:bg-card-hover focus:outline-none focus:ring-2 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+            >
+              <option value="" className="bg-card text-zinc-300">
+                General
+              </option>
+              {categories.map((category) => (
+                <option
+                  key={category.id}
+                  value={category.id}
+                  className="bg-card text-white"
+                >
+                  {category.name} {category.emoji}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+          </div>
+        </div>
+
+        {/* 1. Product Link (optional URL — paste here to auto-fill empty fields) */}
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="wish-link"
+              className="block text-xs font-medium text-zinc-400"
+            >
+              Product link{" "}
+              <span className="text-zinc-500">(paste to auto-fill)</span>
+            </label>
+
+            <div className="flex items-center gap-2">
+              {safePreviewUrl && (
+                <button
+                  type="button"
+                  disabled={isSubmitting || previewStatus === "loading"}
+                  onClick={() => void fetchLinkDetails(safePreviewUrl)}
+                  className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:bg-card-hover hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Wand2 className="h-3 w-3" />
+                  <span>Auto-fill</span>
+                </button>
+              )}
+
+              {hasLinkText &&
+                (safePreviewUrl ? (
+                  <a
+                    href={safePreviewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-1 text-xs font-semibold text-accent transition hover:bg-accent/25"
+                  >
+                    <span>Open</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                ) : (
+                  <span
+                    title="Start your link with http:// or https:// to preview"
+                    className="inline-flex cursor-not-allowed items-center gap-1 rounded-full bg-card px-2.5 py-1 text-xs font-medium text-zinc-500"
+                  >
+                    <span>Open</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </span>
+                ))}
             </div>
           </div>
-        </header>
 
-        {/* Form body */}
-        <form
-          onSubmit={handleSubmit(onSubmit)}
-          noValidate
-          className="space-y-6 px-4 py-6 sm:px-6 md:px-8 md:py-7"
-        >
-          {/* Load or submit error banner */}
-          {(loadError || submitError) && (
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200"
+          <div className="relative">
+            <Link2 className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+            <input
+              id="wish-link"
+              type="url"
+              inputMode="url"
+              disabled={isSubmitting}
+              placeholder="https://..."
+              aria-invalid={Boolean(errors.link)}
+              {...register("link", {
+                onChange: () => {
+                  if (previewStatus === "error" || previewStatus === "success") {
+                    setPreviewStatus("idle");
+                    setPreviewMessage(null);
+                  }
+                },
+              })}
+              onPaste={handleLinkPaste}
+              className={`w-full rounded-2xl bg-card py-3.5 pl-11 pr-4 text-sm text-white placeholder:text-zinc-500 transition focus:bg-[#222227] focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 ${
+                errors.link
+                  ? "ring-2 ring-red-500/70 focus:ring-red-400"
+                  : "focus:ring-accent/80"
+              }`}
+            />
+          </div>
+
+          {/* Live link auto-fill status feedback */}
+          {previewStatus === "loading" && (
+            <p
+              role="status"
+              aria-live="polite"
+              className="flex items-center gap-1.5 text-xs font-medium text-accent"
             >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
-              <span>{submitError ?? loadError}</span>
-            </div>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <span>Fetching details...</span>
+            </p>
           )}
 
-          {/* 1. Product Link (optional URL — paste here to auto-fill empty fields) */}
+          {previewStatus === "success" && previewMessage && (
+            <p
+              role="status"
+              aria-live="polite"
+              className="flex items-center gap-1.5 text-xs font-medium text-emerald-400"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+              <span>{previewMessage}</span>
+            </p>
+          )}
+
+          {previewStatus === "error" && previewMessage && (
+            <p
+              role="status"
+              aria-live="polite"
+              className="flex items-center gap-1.5 text-xs font-medium text-amber-300"
+            >
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              <span>{previewMessage}</span>
+            </p>
+          )}
+
+          {errors.link && (
+            <p role="alert" className="text-xs font-medium text-red-400">
+              {errors.link.message}
+            </p>
+          )}
+        </div>
+
+        {/* 2. Wish Name (required) */}
+        <div className="space-y-1.5">
+          <label
+            htmlFor="wish-name"
+            className="block text-xs font-medium text-zinc-400"
+          >
+            Name <span className="text-red-400">*</span>
+          </label>
+          <input
+            id="wish-name"
+            type="text"
+            autoComplete="off"
+            disabled={isSubmitting}
+            placeholder="e.g. Sony WH-1000XM5 Headphones"
+            aria-invalid={Boolean(errors.name)}
+            {...register("name")}
+            className={`w-full rounded-2xl bg-card px-4 py-3.5 text-sm text-white placeholder:text-zinc-500 transition focus:bg-[#222227] focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 ${
+              errors.name
+                ? "ring-2 ring-red-500/70 focus:ring-red-400"
+                : "focus:ring-accent/80"
+            }`}
+          />
+          {errors.name && (
+            <p role="alert" className="text-xs font-medium text-red-400">
+              {errors.name.message}
+            </p>
+          )}
+        </div>
+
+        {/* 3. Description (optional) */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <label
+              htmlFor="wish-description"
+              className="block text-xs font-medium text-zinc-400"
+            >
+              Description
+            </label>
+            <span className="text-[11px] tabular-nums text-zinc-500">
+              {descriptionValue.length}/500
+            </span>
+          </div>
+          <textarea
+            id="wish-description"
+            rows={3}
+            disabled={isSubmitting}
+            placeholder="Color, size, edition, or a note for friends..."
+            aria-invalid={Boolean(errors.description)}
+            {...register("description")}
+            className={`w-full resize-none rounded-2xl bg-card px-4 py-3.5 text-sm text-white placeholder:text-zinc-500 transition focus:bg-[#222227] focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 ${
+              errors.description
+                ? "ring-2 ring-red-500/70 focus:ring-red-400"
+                : "focus:ring-accent/80"
+            }`}
+          />
+          {errors.description && (
+            <p role="alert" className="text-xs font-medium text-red-400">
+              {errors.description.message}
+            </p>
+          )}
+        </div>
+
+        {/* 4. Price + Currency Row */}
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-[1fr_10rem]">
           <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label
-                htmlFor="wish-link"
-                className="block text-sm font-medium text-zinc-200"
-              >
-                Product link{" "}
-                <span className="font-normal text-zinc-500">
-                  (optional · paste to auto-fill)
-                </span>
-              </label>
-
-              <div className="flex items-center gap-2">
-                {safePreviewUrl && (
-                  <button
-                    type="button"
-                    disabled={isSubmitting || previewStatus === "loading"}
-                    onClick={() => void fetchLinkDetails(safePreviewUrl)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-border bg-background/80 px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:border-accent/50 hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Wand2 className="h-3 w-3" />
-                    <span>Auto-fill</span>
-                  </button>
-                )}
-
-                {hasLinkText &&
-                  (safePreviewUrl ? (
-                    <a
-                      href={safePreviewUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg border border-accent/40 bg-accent/10 px-2.5 py-1 text-xs font-semibold text-accent transition hover:bg-accent/20"
-                    >
-                      <span>Open link</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  ) : (
-                    <span
-                      title="Start your link with http:// or https:// to preview"
-                      className="inline-flex cursor-not-allowed items-center gap-1 rounded-lg border border-border bg-background/60 px-2.5 py-1 text-xs font-medium text-zinc-500"
-                    >
-                      <span>Open link</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </span>
-                  ))}
-              </div>
-            </div>
-
+            <label
+              htmlFor="wish-price"
+              className="block text-xs font-medium text-zinc-400"
+            >
+              Price
+            </label>
             <div className="relative">
-              <Link2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-medium text-zinc-400"
+              >
+                {currencySymbol}
+              </span>
               <input
-                id="wish-link"
-                type="url"
-                inputMode="url"
+                id="wish-price"
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min="0"
                 disabled={isSubmitting}
-                placeholder="Paste a product link (https://...)"
-                aria-invalid={Boolean(errors.link)}
-                {...register("link", {
-                  onChange: () => {
-                    if (previewStatus === "error" || previewStatus === "success") {
-                      setPreviewStatus("idle");
-                      setPreviewMessage(null);
-                    }
-                  },
-                })}
-                onPaste={handleLinkPaste}
-                className={`w-full rounded-xl border bg-background/80 py-3 pl-10 pr-4 text-sm text-white placeholder:text-zinc-500 transition focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60 ${
-                  errors.link
-                    ? "border-red-500/70 focus:border-red-400 focus:ring-red-400"
-                    : "border-border focus:border-accent focus:ring-accent"
+                placeholder="0"
+                aria-invalid={Boolean(errors.price)}
+                {...register("price")}
+                className={`w-full rounded-2xl bg-card py-3.5 pl-10 pr-4 text-sm tabular-nums text-white placeholder:text-zinc-500 transition focus:bg-[#222227] focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 ${
+                  errors.price
+                    ? "ring-2 ring-red-500/70 focus:ring-red-400"
+                    : "focus:ring-accent/80"
                 }`}
               />
             </div>
-
-            {/* Live link auto-fill status feedback */}
-            {previewStatus === "loading" && (
-              <p
-                role="status"
-                aria-live="polite"
-                className="flex items-center gap-1.5 text-xs font-medium text-accent"
-              >
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>Fetching details...</span>
-              </p>
-            )}
-
-            {previewStatus === "success" && previewMessage && (
-              <p
-                role="status"
-                aria-live="polite"
-                className="flex items-center gap-1.5 text-xs font-medium text-emerald-400"
-              >
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                <span>{previewMessage}</span>
-              </p>
-            )}
-
-            {previewStatus === "error" && previewMessage && (
-              <p
-                role="status"
-                aria-live="polite"
-                className="flex items-center gap-1.5 text-xs font-medium text-amber-300"
-              >
-                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                <span>{previewMessage}</span>
-              </p>
-            )}
-
-            {errors.link && (
+            {errors.price && (
               <p role="alert" className="text-xs font-medium text-red-400">
-                {errors.link.message}
+                {errors.price.message}
               </p>
             )}
           </div>
 
-          {/* 2. Wish Name (required) */}
           <div className="space-y-1.5">
             <label
-              htmlFor="wish-name"
-              className="block text-sm font-medium text-zinc-200"
+              htmlFor="wish-currency"
+              className="block text-xs font-medium text-zinc-400"
             >
-              Wish name <span className="text-red-400">*</span>
-            </label>
-            <input
-              id="wish-name"
-              type="text"
-              autoComplete="off"
-              disabled={isSubmitting}
-              placeholder="e.g. Sony WH-1000XM5 Headphones"
-              aria-invalid={Boolean(errors.name)}
-              {...register("name")}
-              className={`w-full rounded-xl border bg-background/80 px-4 py-3 text-sm text-white placeholder:text-zinc-500 transition focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60 ${
-                errors.name
-                  ? "border-red-500/70 focus:border-red-400 focus:ring-red-400"
-                  : "border-border focus:border-accent focus:ring-accent"
-              }`}
-            />
-            {errors.name && (
-              <p role="alert" className="text-xs font-medium text-red-400">
-                {errors.name.message}
-              </p>
-            )}
-          </div>
-
-          {/* 3. Priority Picker (5 selectable cards/chips) */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="block text-sm font-medium text-zinc-200">
-                How badly do you want it?
-              </span>
-              <span className="text-xs text-zinc-400">Pick one</span>
-            </div>
-            <Controller
-              name="priority"
-              control={control}
-              render={({ field }) => (
-                <PriorityPicker
-                  value={field.value}
-                  onChange={field.onChange}
-                  disabled={isSubmitting}
-                  error={errors.priority?.message}
-                />
-              )}
-            />
-          </div>
-
-          {/* 4. Description (optional) */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label
-                htmlFor="wish-description"
-                className="block text-sm font-medium text-zinc-200"
-              >
-                Description{" "}
-                <span className="font-normal text-zinc-500">(optional)</span>
-              </label>
-              <span className="text-xs text-zinc-500">
-                {descriptionValue.length}/500
-              </span>
-            </div>
-            <textarea
-              id="wish-description"
-              rows={3}
-              disabled={isSubmitting}
-              placeholder="Color, size, edition, or a note for friends..."
-              aria-invalid={Boolean(errors.description)}
-              {...register("description")}
-              className={`w-full resize-none rounded-xl border bg-background/80 px-4 py-3 text-sm text-white placeholder:text-zinc-500 transition focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60 ${
-                errors.description
-                  ? "border-red-500/70 focus:border-red-400 focus:ring-red-400"
-                  : "border-border focus:border-accent focus:ring-accent"
-              }`}
-            />
-            {errors.description && (
-              <p role="alert" className="text-xs font-medium text-red-400">
-                {errors.description.message}
-              </p>
-            )}
-          </div>
-
-          {/* 5. Price + Currency Row */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_10.5rem]">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="wish-price"
-                className="block text-sm font-medium text-zinc-200"
-              >
-                Price{" "}
-                <span className="font-normal text-zinc-500">(optional)</span>
-              </label>
-              <div className="relative">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-zinc-400"
-                >
-                  {currencySymbol}
-                </span>
-                <input
-                  id="wish-price"
-                  type="number"
-                  inputMode="decimal"
-                  step="any"
-                  min="0"
-                  disabled={isSubmitting}
-                  placeholder="0"
-                  aria-invalid={Boolean(errors.price)}
-                  {...register("price")}
-                  className={`w-full rounded-xl border bg-background/80 py-3 pl-10 pr-4 text-sm text-white placeholder:text-zinc-500 transition focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60 ${
-                    errors.price
-                      ? "border-red-500/70 focus:border-red-400 focus:ring-red-400"
-                      : "border-border focus:border-accent focus:ring-accent"
-                  }`}
-                />
-              </div>
-              {errors.price && (
-                <p role="alert" className="text-xs font-medium text-red-400">
-                  {errors.price.message}
-                </p>
-              )}
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="wish-currency"
-                className="block text-sm font-medium text-zinc-200"
-              >
-                Currency
-              </label>
-              <div className="relative">
-                <select
-                  id="wish-currency"
-                  disabled={isSubmitting}
-                  aria-invalid={Boolean(errors.currency)}
-                  {...register("currency")}
-                  className="w-full appearance-none rounded-xl border border-border bg-background/80 py-3 pl-3.5 pr-9 text-sm font-medium text-white transition focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {currencyOptions.map((item) => (
-                    <option
-                      key={item.code}
-                      value={item.code}
-                      className="bg-card text-white"
-                    >
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-              </div>
-              {errors.currency && (
-                <p role="alert" className="text-xs font-medium text-red-400">
-                  {errors.currency.message}
-                </p>
-              )}
-            </div>
-          </div>
-
-          {/* 6. Category Dropdown */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="wish-category"
-              className="block text-sm font-medium text-zinc-200"
-            >
-              Category{" "}
-              <span className="font-normal text-zinc-500">(optional)</span>
+              Currency
             </label>
             <div className="relative">
               <select
-                id="wish-category"
+                id="wish-currency"
                 disabled={isSubmitting}
-                {...register("category_id")}
-                className="w-full appearance-none rounded-xl border border-border bg-background/80 py-3 pl-4 pr-10 text-sm text-white transition focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+                aria-invalid={Boolean(errors.currency)}
+                {...register("currency")}
+                className="w-full appearance-none rounded-2xl bg-card py-3.5 pl-4 pr-9 text-sm font-medium text-white transition hover:bg-card-hover focus:outline-none focus:ring-2 focus:ring-accent/80 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                <option value="" className="bg-card text-zinc-300">
-                  No category (General)
-                </option>
-                {categories.map((category) => (
+                {currencyOptions.map((item) => (
                   <option
-                    key={category.id}
-                    value={category.id}
+                    key={item.code}
+                    value={item.code}
                     className="bg-card text-white"
                   >
-                    {category.emoji} {category.name}
+                    {item.label}
                   </option>
                 ))}
               </select>
               <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
             </div>
+            {errors.currency && (
+              <p role="alert" className="text-xs font-medium text-red-400">
+                {errors.currency.message}
+              </p>
+            )}
           </div>
+        </div>
 
-          {/* 7. Photo Upload (drag-and-drop on desktop, gallery/camera on mobile, browser compression) */}
+        {/* 5. Photo Upload (clean solid dark box matching reference) */}
+        <Controller
+          name="image_url"
+          control={control}
+          render={({ field }) => (
+            <PhotoUploadField
+              value={field.value ?? ""}
+              onChange={field.onChange}
+              onUploadedNewFile={handleUploadedNewFile}
+              onRemoveCurrent={(currentUrl) => {
+                void cleanupUnsavedSessionUpload(currentUrl);
+              }}
+              onUploadingChange={setIsUploadingPhoto}
+              suggestedLinkImage={suggestedLinkImage}
+              onUseSuggestedImage={handleUseSuggestedImage}
+              onDismissSuggestedImage={() => setSuggestedLinkImage(null)}
+              wishName={nameValue}
+              disabled={isSubmitting}
+              error={errors.image_url?.message}
+            />
+          )}
+        />
+
+        {/* 6. Priority Picker */}
+        <div className="space-y-2 pt-1">
+          <span className="block text-xs font-medium text-zinc-400">
+            Priority
+          </span>
           <Controller
-            name="image_url"
+            name="priority"
             control={control}
             render={({ field }) => (
-              <PhotoUploadField
-                value={field.value ?? ""}
+              <PriorityPicker
+                value={field.value}
                 onChange={field.onChange}
-                onUploadedNewFile={handleUploadedNewFile}
-                onRemoveCurrent={(currentUrl) => {
-                  void cleanupUnsavedSessionUpload(currentUrl);
-                }}
-                onUploadingChange={setIsUploadingPhoto}
-                suggestedLinkImage={suggestedLinkImage}
-                onUseSuggestedImage={handleUseSuggestedImage}
-                onDismissSuggestedImage={() => setSuggestedLinkImage(null)}
-                wishName={nameValue}
                 disabled={isSubmitting}
-                error={errors.image_url?.message}
+                error={errors.priority?.message}
               />
             )}
           />
+        </div>
 
-          {/* Action Buttons */}
-          <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-end">
-            <Link
-              href="/list"
-              onClick={() => {
-                // Clean up any unsaved photo uploaded during this session if the user cancels
-                sessionUploadedUrlsRef.current.forEach((url) => {
-                  void cleanupUnsavedSessionUpload(url);
-                });
-              }}
-              className="inline-flex items-center justify-center rounded-xl border border-border bg-background/70 px-5 py-3 text-sm font-semibold text-zinc-300 transition hover:bg-card-hover hover:text-white"
-            >
-              Cancel
-            </Link>
+        {/* Action Buttons */}
+        <div className="flex flex-col-reverse gap-3 pt-4 sm:flex-row sm:items-center sm:justify-end">
+          <Link
+            href="/list"
+            onClick={() => {
+              sessionUploadedUrlsRef.current.forEach((url) => {
+                void cleanupUnsavedSessionUpload(url);
+              });
+            }}
+            className="inline-flex items-center justify-center rounded-full bg-card px-6 py-3 text-sm font-medium text-zinc-300 transition hover:bg-card-hover hover:text-white active:scale-[0.98]"
+          >
+            Cancel
+          </Link>
 
-            <button
-              type="submit"
-              disabled={formDisabled}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-6 py-3 text-sm font-semibold text-accent-foreground shadow-sm transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>{isEdit ? "Saving changes..." : "Adding wish..."}</span>
-                </>
-              ) : isUploadingPhoto ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Uploading photo...</span>
-                </>
-              ) : (
-                <span>{isEdit ? "Save changes" : "Save wish"}</span>
-              )}
-            </button>
-          </div>
-        </form>
-      </div>
+          <button
+            type="submit"
+            disabled={formDisabled}
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-accent px-7 py-3 text-sm font-semibold text-accent-foreground transition hover:bg-accent-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>{isEdit ? "Saving changes..." : "Adding wish..."}</span>
+              </>
+            ) : isUploadingPhoto ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Uploading photo...</span>
+              </>
+            ) : (
+              <span>{isEdit ? "Save changes" : "Save wish"}</span>
+            )}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

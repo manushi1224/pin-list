@@ -57,22 +57,26 @@ export default function Sidebar({ name, email, avatarUrl }: SidebarProps) {
   return (
     <aside
       aria-label="Primary navigation"
-      className="hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:flex md:w-56 md:flex-col md:border-r md:border-border md:bg-card lg:w-64"
+      className="hidden md:fixed md:inset-y-0 md:left-0 md:z-30 md:flex md:w-56 md:flex-col md:border-r md:border-white/[0.06] md:bg-[#121215] lg:w-64"
     >
-      {/* Top logo */}
-      <div className="px-4 pt-6 pb-5 lg:px-6 lg:pt-7 lg:pb-6">
-        <Link href="/list" className="inline-flex items-center gap-3 group">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-header-gradient font-display text-xl text-white shadow-md">
-            W
+      {/* Top wordmark (sentence case, clean, no generic gradient square box) */}
+      <div className="px-5 pt-7 pb-6 lg:px-6 lg:pt-8 lg:pb-7">
+        <Link
+          href="/list"
+          className="inline-flex items-baseline gap-1.5 group"
+        >
+          <span className="font-display text-[1.75rem] leading-none text-white transition group-hover:text-accent">
+            WishNest
           </span>
-          <span className="font-display text-2xl tracking-wider text-white transition group-hover:text-accent">
-            WISHNEST
-          </span>
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 rounded-full bg-accent"
+          />
         </Link>
       </div>
 
-      {/* Navigation links */}
-      <nav className="flex-1 space-y-1.5 px-3">
+      {/* Navigation links (matches BottomTabBar's crisp white active pill) */}
+      <nav className="flex-1 space-y-1 px-3">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive =
@@ -84,22 +88,22 @@ export default function Sidebar({ name, email, avatarUrl }: SidebarProps) {
               key={item.href}
               href={item.href}
               aria-current={isActive ? "page" : undefined}
-              className={`flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm transition-all duration-150 active:scale-[0.98] ${
+              className={`flex items-center justify-between gap-3 rounded-full px-4 py-2.5 text-sm transition-all duration-150 active:scale-[0.98] ${
                 isActive
-                  ? "bg-accent font-semibold text-accent-foreground shadow-sm"
-                  : "font-medium text-zinc-300 hover:bg-card-hover hover:text-white"
+                  ? "bg-white font-semibold text-background shadow-sm"
+                  : "font-medium text-zinc-400 hover:bg-white/[0.06] hover:text-white"
               }`}
             >
               <span className="flex items-center gap-3">
-                <Icon className="h-5 w-5 shrink-0" strokeWidth={2.2} />
+                <Icon className="h-[18px] w-[18px] shrink-0" strokeWidth={2.2} />
                 <span>{item.label}</span>
               </span>
               {item.href === "/add" && (
                 <kbd
-                  className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
+                  className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${
                     isActive
-                      ? "border-black/20 bg-black/10 text-accent-foreground"
-                      : "border-zinc-700 bg-background text-zinc-400"
+                      ? "bg-black/10 text-background/80"
+                      : "bg-white/[0.06] text-zinc-400"
                   }`}
                 >
                   N
@@ -115,9 +119,9 @@ export default function Sidebar({ name, email, avatarUrl }: SidebarProps) {
         <InstallAppButton variant="sidebar" />
       </div>
 
-      {/* Bottom user profile card + logout button */}
-      <div className="border-t border-border p-3 lg:p-4">
-        <div className="flex items-center gap-3 rounded-2xl bg-background/70 p-2.5">
+      {/* Bottom user profile row + logout button */}
+      <div className="border-t border-white/[0.06] p-3 lg:p-4">
+        <div className="flex items-center gap-3 rounded-2xl bg-card/80 p-2.5">
           {showAvatarImage ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -125,16 +129,16 @@ export default function Sidebar({ name, email, avatarUrl }: SidebarProps) {
               alt={`${name}'s avatar`}
               referrerPolicy="no-referrer"
               onError={() => setAvatarFailed(true)}
-              className="h-10 w-10 shrink-0 rounded-full object-cover"
+              className="h-9 w-9 shrink-0 rounded-full object-cover"
             />
           ) : (
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-accent-foreground">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-accent-foreground">
               {initials}
             </span>
           )}
 
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-white">{name}</p>
+            <p className="truncate text-sm font-medium text-white">{name}</p>
             <p className="truncate text-xs text-zinc-400">{email}</p>
           </div>
 
@@ -144,7 +148,7 @@ export default function Sidebar({ name, email, avatarUrl }: SidebarProps) {
             disabled={isSigningOut}
             title="Log out"
             aria-label="Log out"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-zinc-400 transition-all duration-150 hover:bg-red-500/15 hover:text-red-300 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-400 transition-all duration-150 hover:bg-red-500/15 hover:text-red-300 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <LogOut className="h-4 w-4" />
           </button>

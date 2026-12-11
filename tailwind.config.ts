@@ -37,7 +37,7 @@ const config: Config = {
           "want-so-bad": "#F97316",   // 😍 Warm orange
           "would-be-nice": "#F5C842", // 🙂 Yellow
           "just-a-wish": "#38BDF8",   // ✨ Sky blue
-          "dream-big": "#A855F7",     // 🌈 Dreamy purple
+          "dream-big": "#EC6B8B",     // 🌸 Warm rose
         },
       },
       backgroundImage: {

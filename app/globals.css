@@ -14,7 +14,7 @@
   h2,
   h3 {
     font-family: var(--font-anton), Impact, sans-serif;
-    letter-spacing: 0.02em;
+    letter-spacing: 0em;
   }
 
   /* High-contrast keyboard focus ring across all interactive elements */

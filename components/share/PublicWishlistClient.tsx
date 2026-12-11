@@ -10,12 +10,12 @@ import {
   Loader2,
   MessageSquare,
   Send,
-  Sparkles,
   X,
 } from "lucide-react";
 import {
   PRIORITY_CONFIG,
   formatPrice,
+  getPillTextColor,
   getSafeExternalUrl,
   type WishWithCategory,
 } from "@/lib/wishes";
@@ -166,10 +166,16 @@ export default function PublicWishlistClient({
 
   return (
     <div className="min-h-screen bg-background pb-16 text-white">
-      <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6 sm:pt-6">
-        {/* Warm orange-to-red gradient header with owner's avatar & name */}
-        <header className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-header-from via-[#9A2E14] to-header-to p-6 shadow-xl shadow-black/40 sm:p-8">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+      {/* Seamless warm terracotta top fade behind owner header + category chips */}
+      <div
+        className="pb-5"
+        style={{
+          background:
+            "linear-gradient(180deg, #C83E1B 0%, rgba(168, 52, 22, 0.55) 58%, rgba(14, 14, 16, 0) 100%)",
+        }}
+      >
+        <div className="mx-auto max-w-6xl px-5 pt-7 sm:px-6 sm:pt-8">
+          <header className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
               {owner.avatar_url && !avatarFailed ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -178,122 +184,114 @@ export default function PublicWishlistClient({
                   alt={owner.name}
                   referrerPolicy="no-referrer"
                   onError={() => setAvatarFailed(true)}
-                  className="h-16 w-16 shrink-0 rounded-2xl border-2 border-white/25 object-cover shadow-lg sm:h-20 sm:w-20"
+                  className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-white/25 sm:h-16 sm:w-16"
                 />
               ) : (
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-2 border-white/25 bg-black/25 font-display text-2xl tracking-wide text-white shadow-lg sm:h-20 sm:w-20 sm:text-3xl">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-accent font-display text-xl text-accent-foreground ring-2 ring-white/25 sm:h-16 sm:w-16 sm:text-2xl">
                   {getInitials(owner.name)}
                 </div>
               )}
 
               <div className="min-w-0">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-black/25 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-amber-200 backdrop-blur-sm">
-                  <Sparkles className="h-3 w-3" />
-                  <span>WishNest</span>
-                </span>
-                <h1 className="mt-2 truncate font-display text-3xl uppercase tracking-wide text-white sm:text-4xl">
-                  {owner.name}&apos;s Wishlist
+                <h1 className="truncate font-display text-4xl leading-none text-white sm:text-5xl">
+                  {owner.name}&apos;s wishlist
                 </h1>
-                <p className="mt-1 text-sm text-orange-100/85">
-                  {wishes.length} {wishWord} shared with you
-                  {allowComments ? " · Feel free to leave a note!" : ""}
+                <p className="mt-1.5 text-xs text-white/80 sm:text-sm">
+                  {wishes.length} {wishWord}
+                  {allowComments ? " · Comments open" : ""}
                 </p>
               </div>
             </div>
 
             <Link
               href="/login"
-              className="inline-flex w-fit items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-accent-foreground shadow-sm transition hover:bg-accent-hover active:scale-[0.98] sm:text-sm"
+              className="inline-flex w-fit items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-xs font-semibold text-accent-foreground shadow-sm transition hover:bg-accent-hover active:scale-[0.98] sm:text-sm"
             >
               <Gift className="h-4 w-4" />
-              <span>Create your own wishlist</span>
+              <span>Create your own</span>
             </Link>
-          </div>
-        </header>
+          </header>
 
-        {/* Category Filter Chips (when 2+ categories exist) */}
-        {visibleCategories.length > 1 && (
-          <nav
-            aria-label="Filter shared wishes by category"
-            className="no-scrollbar mt-6 flex items-center gap-2 overflow-x-auto pb-1"
-          >
-            <button
-              type="button"
-              onClick={() => setSelectedCategoryId("all")}
-              aria-pressed={selectedCategoryId === "all"}
-              className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition active:scale-95 sm:text-sm ${
-                selectedCategoryId === "all"
-                  ? "bg-accent text-accent-foreground"
-                  : "border border-border bg-card text-zinc-300 hover:bg-card-hover hover:text-white"
-              }`}
+          {/* Frosted Category Filter Chips inside the warm fade */}
+          {visibleCategories.length > 1 && (
+            <nav
+              aria-label="Filter shared wishes by category"
+              className="no-scrollbar mt-5 flex items-center gap-2 overflow-x-auto pb-1"
             >
-              All ({wishes.length})
-            </button>
+              <button
+                type="button"
+                onClick={() => setSelectedCategoryId("all")}
+                aria-pressed={selectedCategoryId === "all"}
+                className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition active:scale-95 sm:text-sm ${
+                  selectedCategoryId === "all"
+                    ? "bg-accent text-accent-foreground shadow-sm"
+                    : "bg-black/25 text-white/90 backdrop-blur-md hover:bg-black/40 hover:text-white"
+                }`}
+              >
+                All
+              </button>
 
-            {visibleCategories.map((category) => {
-              const isActive = selectedCategoryId === category.id;
-              return (
-                <button
-                  key={category.id}
-                  type="button"
-                  onClick={() => setSelectedCategoryId(category.id)}
-                  aria-pressed={isActive}
-                  style={
-                    isActive
-                      ? undefined
-                      : { borderColor: `${category.color}40` }
-                  }
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition active:scale-95 sm:text-sm ${
-                    isActive
-                      ? "border-accent bg-accent font-semibold text-accent-foreground"
-                      : "bg-card text-zinc-200 hover:bg-card-hover hover:text-white"
-                  }`}
-                >
-                  <span aria-hidden="true">{category.emoji}</span>
-                  <span>{category.name}</span>
-                </button>
-              );
-            })}
-          </nav>
-        )}
-
-        {/* Read-only Wishes Grid OR Empty State */}
-        <main className="mt-6">
-          {filteredWishes.length > 0 ? (
-            <section
-              aria-label={`${owner.name}'s wishes`}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-            >
-              {filteredWishes.map((wish) => (
-                <PublicWishCard
-                  key={wish.id}
-                  wish={wish}
-                  hidePrices={hidePrices}
-                  allowComments={allowComments}
-                  commentCount={(commentsByWishId[wish.id] ?? []).length}
-                  onOpenComments={() => {
-                    setFormError(null);
-                    setActiveCommentWish(wish);
-                  }}
-                />
-              ))}
-            </section>
-          ) : (
-            <section className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-16 text-center">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent/15 text-accent">
-                <Gift className="h-7 w-7" />
-              </div>
-              <h2 className="mt-4 font-display text-2xl tracking-wide text-white">
-                NO WISHES YET
-              </h2>
-              <p className="mt-2 max-w-md text-sm text-zinc-400">
-                {owner.name} hasn&apos;t added any wishes to this shared list
-                yet. Check back soon!
-              </p>
-            </section>
+              {visibleCategories.map((category) => {
+                const isActive = selectedCategoryId === category.id;
+                return (
+                  <button
+                    key={category.id}
+                    type="button"
+                    onClick={() => setSelectedCategoryId(category.id)}
+                    aria-pressed={isActive}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs transition active:scale-95 sm:text-sm ${
+                      isActive
+                        ? "bg-accent font-semibold text-accent-foreground shadow-sm"
+                        : "bg-black/25 font-normal text-white/90 backdrop-blur-md hover:bg-black/40 hover:text-white"
+                    }`}
+                  >
+                    <span>{category.name}</span>
+                    <span aria-hidden="true" className="text-[13px] leading-none">
+                      {category.emoji}
+                    </span>
+                  </button>
+                );
+              })}
+            </nav>
           )}
-        </main>
+        </div>
       </div>
+
+      {/* Read-only Wishes Grid OR Empty State */}
+      <main className="mx-auto max-w-6xl px-4 pt-2 sm:px-6">
+        {filteredWishes.length > 0 ? (
+          <section
+            aria-label={`${owner.name}'s wishes`}
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4"
+          >
+            {filteredWishes.map((wish) => (
+              <PublicWishCard
+                key={wish.id}
+                wish={wish}
+                hidePrices={hidePrices}
+                allowComments={allowComments}
+                commentCount={(commentsByWishId[wish.id] ?? []).length}
+                onOpenComments={() => {
+                  setFormError(null);
+                  setActiveCommentWish(wish);
+                }}
+              />
+            ))}
+          </section>
+        ) : (
+          <section className="flex flex-col items-center justify-center rounded-2xl bg-card px-6 py-16 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/[0.06] text-zinc-200">
+              <Gift className="h-6 w-6" />
+            </div>
+            <h2 className="mt-4 font-display text-2xl text-white">
+              No wishes yet
+            </h2>
+            <p className="mt-1.5 max-w-sm text-sm text-zinc-400">
+              {owner.name} hasn&apos;t added any wishes to this shared list yet.
+            </p>
+          </section>
+        )}
+      </main>
 
       {/* Comments Modal (when allowComments is enabled) */}
       {allowComments && activeCommentWish && (
@@ -308,13 +306,11 @@ export default function PublicWishlistClient({
             }
           }}
         >
-          <div className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-border bg-card shadow-2xl sm:rounded-2xl">
+          <div className="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-card shadow-2xl ring-1 ring-white/10 sm:rounded-3xl">
             {/* Modal Header */}
-            <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+            <div className="flex items-start justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
               <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-accent">
-                  Comments
-                </p>
+                <p className="text-xs font-medium text-zinc-400">Comments</p>
                 <h2
                   id="public-comments-title"
                   className="truncate font-sans text-base font-semibold text-white"
@@ -327,35 +323,35 @@ export default function PublicWishlistClient({
                 type="button"
                 onClick={() => setActiveCommentWish(null)}
                 aria-label="Close comments"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-zinc-400 transition hover:bg-zinc-800 hover:text-white"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/[0.08] hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {/* Existing Comments List */}
-            <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
+            <div className="flex-1 space-y-2.5 overflow-y-auto px-5 py-4">
               {activeWishComments.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-border bg-background/50 px-4 py-8 text-center">
-                  <MessageSquare className="mx-auto h-6 w-6 text-zinc-500" />
+                <div className="rounded-2xl bg-background/60 px-4 py-8 text-center">
+                  <MessageSquare className="mx-auto h-5 w-5 text-zinc-500" />
                   <p className="mt-2 text-sm font-medium text-zinc-300">
                     No comments yet
                   </p>
                   <p className="mt-0.5 text-xs text-zinc-500">
-                    Be the first to leave a note for {owner.name}!
+                    Leave a note for {owner.name}.
                   </p>
                 </div>
               ) : (
                 activeWishComments.map((comment) => (
                   <div
                     key={comment.id}
-                    className="rounded-xl border border-border bg-background/80 p-3.5"
+                    className="rounded-2xl bg-background/80 p-3.5"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-accent">
                         {comment.author_name}
                       </span>
-                      <span className="text-[11px] text-zinc-400">
+                      <span className="text-[11px] text-zinc-500">
                         {formatCommentTime(comment.created_at)}
                       </span>
                     </div>
@@ -370,12 +366,12 @@ export default function PublicWishlistClient({
             {/* Add Comment Form */}
             <form
               onSubmit={handleSubmitComment}
-              className="space-y-3 border-t border-border bg-[#151518] px-5 py-4"
+              className="space-y-3 border-t border-white/[0.06] bg-[#151518] px-5 py-4"
             >
               {formError && (
                 <div
                   role="alert"
-                  className="rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-200"
+                  className="rounded-2xl bg-red-500/10 px-3 py-2 text-xs text-red-200 ring-1 ring-red-500/30"
                 >
                   {formError}
                 </div>
@@ -396,7 +392,7 @@ export default function PublicWishlistClient({
               <div>
                 <label
                   htmlFor="comment-author-name"
-                  className="mb-1 block text-xs font-medium text-zinc-300"
+                  className="mb-1 block text-xs font-medium text-zinc-400"
                 >
                   Your name
                 </label>
@@ -408,7 +404,7 @@ export default function PublicWishlistClient({
                   value={authorName}
                   onChange={(e) => setAuthorName(e.target.value)}
                   placeholder="e.g. Rohan"
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                  className="w-full rounded-2xl bg-background px-4 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/80"
                 />
               </div>
 
@@ -416,11 +412,11 @@ export default function PublicWishlistClient({
                 <div className="mb-1 flex items-center justify-between">
                   <label
                     htmlFor="comment-body"
-                    className="text-xs font-medium text-zinc-300"
+                    className="text-xs font-medium text-zinc-400"
                   >
                     Message
                   </label>
-                  <span className="text-[11px] text-zinc-400">
+                  <span className="text-[11px] tabular-nums text-zinc-500">
                     {commentBody.length}/{COMMENT_BODY_MAX_LENGTH}
                   </span>
                 </div>
@@ -432,14 +428,14 @@ export default function PublicWishlistClient({
                   value={commentBody}
                   onChange={(e) => setCommentBody(e.target.value)}
                   placeholder="Leave a friendly note or ask about size/color..."
-                  className="w-full resize-none rounded-xl border border-border bg-background px-3.5 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+                  className="w-full resize-none rounded-2xl bg-background px-4 py-2.5 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent/80"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-foreground transition hover:bg-accent-hover active:scale-[0.98] disabled:opacity-50"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-accent px-4 py-3 text-sm font-semibold text-accent-foreground transition hover:bg-accent-hover active:scale-[0.98] disabled:opacity-50"
               >
                 {isSubmitting ? (
                   <>
@@ -487,62 +483,61 @@ function PublicWishCard({
   const showImage = Boolean(wish.image_url && !imageFailed);
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-all duration-200 hover:-translate-y-0.5 hover:border-zinc-700 hover:shadow-lg hover:shadow-black/30">
-      {/* Photo Banner */}
-      <div className="relative h-48 w-full overflow-hidden bg-zinc-900">
+    <article className="group flex flex-row gap-3.5 rounded-2xl bg-card p-3 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#232328] hover:shadow-xl hover:shadow-black/35 sm:flex-col sm:gap-0 sm:overflow-hidden sm:p-0">
+      {/* Photo Thumbnail (square on mobile like reference, banner on desktop) */}
+      <div className="relative h-[84px] w-[84px] shrink-0 overflow-hidden rounded-xl bg-zinc-900 sm:h-44 sm:w-full sm:rounded-b-none sm:rounded-t-2xl">
         {showImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={wish.image_url!}
             alt={wish.name}
             loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImageFailed(true)}
-            className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 ${
-              isGot ? "opacity-75 grayscale-[30%]" : ""
+            className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] ${
+              isGot ? "opacity-70 grayscale-[35%]" : ""
             }`}
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-zinc-800/80 to-zinc-900">
-            <Gift className="h-10 w-10 text-zinc-600" />
+          <div className="flex h-full w-full items-center justify-center bg-zinc-900">
+            <Gift className="h-7 w-7 text-zinc-600 sm:h-9 sm:w-9" />
           </div>
         )}
 
         {isGot && (
-          <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-emerald-500/90 px-2.5 py-1 text-xs font-semibold text-zinc-950 shadow-sm">
-            <CheckCircle2 className="h-3.5 w-3.5" />
+          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-emerald-400 px-2 py-0.5 text-[10px] font-semibold text-zinc-950 shadow-sm sm:text-xs">
+            <CheckCircle2 className="h-3 w-3" />
             <span>Got it</span>
           </span>
         )}
       </div>
 
       {/* Card Body */}
-      <div className="flex flex-1 flex-col justify-between gap-3 p-4">
-        <div className="space-y-2">
-          {/* Category Pill + Optional Price */}
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
+      <div className="flex min-w-0 flex-1 flex-col justify-between gap-2 sm:gap-3 sm:p-4">
+        <div className="space-y-1">
+          {/* Solid Category Pill + Optional Price */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
               {wish.category ? (
                 <span
                   style={{
-                    backgroundColor: `${wish.category.color}22`,
-                    borderColor: `${wish.category.color}55`,
-                    color: wish.category.color,
+                    backgroundColor: wish.category.color,
+                    color: getPillTextColor(wish.category.color),
                   }}
-                  className="inline-flex max-w-full items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium"
+                  className="inline-flex max-w-full items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold leading-tight"
                 >
-                  <span className="shrink-0">{wish.category.emoji}</span>
                   <span className="truncate">{wish.category.name}</span>
                 </span>
               ) : (
-                <span className="inline-flex items-center rounded-full border border-zinc-700 bg-zinc-800/80 px-2.5 py-0.5 text-[11px] font-medium text-zinc-400">
-                  Wish
+                <span className="inline-flex items-center rounded-full bg-zinc-800 px-2.5 py-0.5 text-[11px] font-medium leading-tight text-zinc-300">
+                  General
                 </span>
               )}
             </div>
 
             {formattedPrice && (
-              <span className="shrink-0 text-base font-bold text-white">
+              <span className="shrink-0 text-[15px] font-medium tabular-nums text-white sm:text-base">
                 {formattedPrice}
               </span>
             )}
@@ -551,9 +546,9 @@ function PublicWishCard({
           {/* Wish Name */}
           <h3
             title={wish.name}
-            className={`line-clamp-2 font-sans text-base font-semibold leading-snug ${
+            className={`truncate font-sans text-[15px] font-medium leading-snug ${
               isGot
-                ? "text-zinc-300 line-through decoration-zinc-500"
+                ? "text-zinc-400 line-through decoration-zinc-500"
                 : "text-white"
             }`}
           >
@@ -562,59 +557,49 @@ function PublicWishCard({
 
           {/* Optional Description */}
           {wish.description && (
-            <p className="line-clamp-3 text-xs leading-relaxed text-zinc-400">
+            <p className="line-clamp-1 text-xs leading-relaxed text-zinc-400 sm:line-clamp-2">
               {wish.description}
             </p>
           )}
         </div>
 
-        {/* Footer: Priority Badge + Action Buttons */}
-        <div className="space-y-3 border-t border-border/60 pt-3">
-          <div>
+        {/* Footer: Quiet priority dot + Action Pills */}
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          <span
+            title={priority.label}
+            className="inline-flex min-w-0 items-center gap-1.5 text-[11px] text-zinc-400"
+          >
             <span
-              style={{
-                backgroundColor: `${priority.color}1F`,
-                borderColor: `${priority.color}4D`,
-                color: priority.color,
-              }}
-              className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium"
-            >
-              <span aria-hidden="true">{priority.emoji}</span>
-              <span>{priority.label}</span>
-            </span>
-          </div>
+              aria-hidden="true"
+              style={{ backgroundColor: priority.color }}
+              className="h-1.5 w-1.5 shrink-0 rounded-full"
+            />
+            <span className="truncate">{priority.label}</span>
+          </span>
 
           {(safeLink || allowComments) && (
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5">
+              {allowComments && (
+                <button
+                  type="button"
+                  onClick={onOpenComments}
+                  className="inline-flex h-7 items-center gap-1 rounded-full bg-white/[0.07] px-2.5 text-[11px] font-medium text-zinc-200 transition hover:bg-white/[0.14] hover:text-white active:scale-95"
+                >
+                  <MessageSquare className="h-3 w-3" />
+                  <span>{commentCount > 0 ? commentCount : "Note"}</span>
+                </button>
+              )}
+
               {safeLink && (
                 <a
                   href={safeLink}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent px-3 py-2 text-xs font-semibold text-accent-foreground transition hover:bg-accent-hover active:scale-[0.98]"
+                  className="inline-flex h-7 items-center gap-1 rounded-full bg-accent px-2.5 text-[11px] font-semibold text-accent-foreground transition hover:bg-accent-hover active:scale-95"
                 >
-                  <span>Open link</span>
-                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>View</span>
+                  <ExternalLink className="h-3 w-3" />
                 </a>
-              )}
-
-              {allowComments && (
-                <button
-                  type="button"
-                  onClick={onOpenComments}
-                  className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-background px-3 py-2 text-xs font-semibold text-zinc-200 transition hover:border-accent/60 hover:text-accent active:scale-[0.98] ${
-                    safeLink ? "shrink-0" : "flex-1"
-                  }`}
-                >
-                  <MessageSquare className="h-3.5 w-3.5" />
-                  <span>
-                    {commentCount > 0
-                      ? commentCount
-                      : safeLink
-                      ? "Note"
-                      : "Add comment"}
-                  </span>
-                </button>
               )}
             </div>
           )}

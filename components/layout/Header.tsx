@@ -76,20 +76,15 @@ export default function Header({ name, email, avatarUrl }: HeaderProps) {
   }
 
   return (
-    <header className="bg-header-gradient px-5 py-7 shadow-lg sm:px-8 sm:py-9 md:rounded-2xl">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        {/* Left: Big Anton title */}
-        <div className="min-w-0">
-          <h1 className="font-display text-4xl tracking-wide text-white sm:text-5xl">
-            My wishlist
-          </h1>
-          <p className="mt-1 text-xs text-white/85 sm:text-sm">
-            Keep track of everything you love in one place.
-          </p>
-        </div>
+    <header className="px-5 pb-3 pt-6 sm:px-6 sm:pt-7 md:px-7">
+      <div className="flex items-center justify-between gap-4">
+        {/* Left: Sentence-case Anton display title (no filler subtitle) */}
+        <h1 className="min-w-0 font-display text-[2.5rem] leading-none text-white sm:text-5xl">
+          My wishlist
+        </h1>
 
-        {/* Right: Mobile Install CTA + Greeting & Avatar */}
-        <div className="flex shrink-0 items-center gap-2.5">
+        {/* Right: Mobile Install CTA + unboxed Greeting & Avatar */}
+        <div className="flex shrink-0 items-center gap-3">
           <InstallAppButton variant="header" className="md:hidden" />
 
           <div ref={menuRef} className="relative shrink-0">
@@ -99,74 +94,73 @@ export default function Header({ name, email, avatarUrl }: HeaderProps) {
               aria-label={`Account menu for ${name}`}
               aria-expanded={isMenuOpen}
               aria-haspopup="menu"
-              className="flex items-center gap-3 rounded-full border border-white/20 bg-black/20 py-1.5 pl-3.5 pr-1.5 text-right text-white backdrop-blur-sm transition hover:bg-black/35"
+              className="group flex items-center gap-2.5 rounded-full py-0.5 pl-2 pr-0.5 text-right text-white transition hover:opacity-90 active:scale-[0.98]"
             >
-            <div className="hidden text-right sm:block">
-              <p className="text-xs text-white/75">Hello,</p>
-              <p className="max-w-[140px] truncate text-sm font-semibold leading-tight">
-                {firstName}
-              </p>
-            </div>
-            <span className="max-w-[100px] truncate text-xs font-medium sm:hidden">
-              Hello, {firstName}
-            </span>
-
-            {showAvatarImage ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={avatarUrl!}
-                alt={`${name}'s avatar`}
-                width={40}
-                height={40}
-                decoding="async"
-                referrerPolicy="no-referrer"
-                onError={() => setAvatarFailed(true)}
-                className="h-9 w-9 shrink-0 rounded-full border-2 border-white/40 object-cover sm:h-10 sm:w-10"
-              />
-            ) : (
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-white/40 bg-accent text-xs font-bold text-accent-foreground sm:h-10 sm:w-10 sm:text-sm">
-                {initials}
-              </span>
-            )}
-          </button>
-
-          {/* Profile dropdown */}
-          {isMenuOpen && (
-            <div
-              role="menu"
-              className="absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-2xl border border-border bg-card p-2 text-left shadow-2xl"
-            >
-              <div className="px-3 py-2">
-                <p className="truncate text-sm font-semibold text-white">
-                  {name}
+              <div className="text-right leading-tight">
+                <p className="text-[11px] font-normal text-white/75 sm:text-xs">
+                  Hello,
                 </p>
-                <p className="truncate text-xs text-zinc-400">{email}</p>
+                <p className="max-w-[110px] truncate text-xs font-medium text-white sm:max-w-[150px] sm:text-sm">
+                  {firstName}
+                </p>
               </div>
 
-              <div className="my-1 border-t border-border" />
+              {showAvatarImage ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={avatarUrl!}
+                  alt={`${name}'s avatar`}
+                  width={42}
+                  height={42}
+                  decoding="async"
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarFailed(true)}
+                  className="h-10 w-10 shrink-0 rounded-full object-cover ring-2 ring-white/25 transition group-hover:ring-white/50 sm:h-11 sm:w-11"
+                />
+              ) : (
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-accent-foreground ring-2 ring-white/25 sm:h-11 sm:w-11 sm:text-sm">
+                  {initials}
+                </span>
+              )}
+            </button>
 
-              <Link
-                href="/settings"
-                role="menuitem"
-                onClick={() => setIsMenuOpen(false)}
-                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-zinc-200 transition hover:bg-card-hover hover:text-white"
+            {/* Profile dropdown */}
+            {isMenuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 z-50 mt-2.5 w-56 overflow-hidden rounded-2xl bg-[#18181B] p-1.5 text-left shadow-2xl ring-1 ring-white/10"
               >
-                <Settings className="h-4 w-4 text-zinc-400" />
-                <span>Settings</span>
-              </Link>
+                <div className="px-3 py-2">
+                  <p className="truncate text-sm font-semibold text-white">
+                    {name}
+                  </p>
+                  <p className="truncate text-xs text-zinc-400">{email}</p>
+                </div>
 
-              <button
-                type="button"
-                role="menuitem"
-                onClick={handleLogout}
-                disabled={isSigningOut}
-                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-red-400 transition hover:bg-red-500/10 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <LogOut className="h-4 w-4" />
-                <span>{isSigningOut ? "Logging out..." : "Log out"}</span>
-              </button>
-            </div>
-          )}
+                <div className="my-1 border-t border-white/[0.06]" />
+
+                <Link
+                  href="/settings"
+                  role="menuitem"
+                  onClick={() => setIsMenuOpen(false)}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-zinc-200 transition hover:bg-white/[0.06] hover:text-white"
+                >
+                  <Settings className="h-4 w-4 text-zinc-400" />
+                  <span>Settings</span>
+                </Link>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={handleLogout}
+                  disabled={isSigningOut}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-red-400 transition hover:bg-red-500/10 hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span>{isSigningOut ? "Logging out..." : "Log out"}</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

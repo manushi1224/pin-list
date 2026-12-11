@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import ShareClient, {
   type CategoryWithCount,
+  type SharePreviewWish,
 } from "@/components/share/ShareClient";
 import type { Category, Profile, Share } from "@/types/database";
 
@@ -32,9 +33,10 @@ export default async function SharePage() {
         .returns<Category[]>(),
       supabase
         .from("wishes")
-        .select("id, category_id")
+        .select("id, name, image_url, category_id")
         .eq("user_id", user.id)
-        .returns<{ id: string; category_id: string | null }[]>(),
+        .order("created_at", { ascending: false })
+        .returns<SharePreviewWish[]>(),
       supabase
         .from("shares")
         .select(
@@ -88,6 +90,7 @@ export default async function SharePage() {
     <ShareClient
       initialShare={shareResult.data ?? null}
       categories={categoriesWithCounts}
+      previewWishes={wishes}
       totalWishCount={wishes.length}
       uncategorizedCount={uncategorizedCount}
       ownerName={ownerName}

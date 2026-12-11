@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
@@ -21,13 +21,10 @@ import {
 import {
   ArrowUpDown,
   CheckCircle2,
-  GripVertical,
-  Heart,
+  Gift,
   Plus,
   Search,
   SlidersHorizontal,
-  Sparkles,
-  Wallet,
   X,
 } from "lucide-react";
 import {
@@ -50,6 +47,7 @@ import type { Category, Comment, WishStatus } from "@/types/database";
 const UNCATEGORIZED_FILTER_ID = "__uncategorized__";
 
 interface WishListClientProps {
+  header?: ReactNode;
   initialWishes: WishWithCategory[];
   initialCommentsByWishId?: Record<string, Comment[]>;
   categories: Category[];
@@ -58,6 +56,7 @@ interface WishListClientProps {
 }
 
 export default function WishListClient({
+  header,
   initialWishes,
   initialCommentsByWishId = {},
   categories,
@@ -77,7 +76,9 @@ export default function WishListClient({
   const [activeStatus, setActiveStatus] = useState<WishStatus>("wanted");
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [sortBy, setSortBy] = useState<SortOption>("priority");
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [busyWishId, setBusyWishId] = useState<string | null>(null);
   const [wishToDelete, setWishToDelete] = useState<WishWithCategory | null>(
@@ -343,329 +344,354 @@ export default function WishListClient({
   function clearFilters() {
     setSelectedCategoryId("all");
     setSearchQuery("");
+    setIsSearchOpen(false);
+  }
+
+  function handleToggleSearch() {
+    if (isSearchOpen && !searchQuery) {
+      setIsSearchOpen(false);
+      return;
+    }
+    setIsSearchOpen(true);
+    setTimeout(() => searchInputRef.current?.focus(), 0);
   }
 
   const wishWord = visibleWishes.length === 1 ? "wish" : "wishes";
 
   return (
-    <div className="space-y-5 px-4 md:px-0">
-      {/* Error banner (server load error) */}
-      {loadError && (
-        <div
-          role="alert"
-          className="rounded-2xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200"
-        >
-          {loadError}
-        </div>
-      )}
+    <div className="relative">
+      {/* Seamless warm terracotta top fade behind Header + Category Chips (no hard box seam) */}
+      <div
+        className="relative overflow-hidden pb-4 md:rounded-t-3xl"
+        style={{
+          background:
+            "linear-gradient(180deg, #C83E1B 0%, rgba(168, 52, 22, 0.55) 58%, rgba(14, 14, 16, 0) 100%)",
+        }}
+      >
+        {header}
 
-      {/* Top Row: Budget Summary + "Wanted" / "Got it" Tab Toggle */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {/* Budget Summary */}
-        <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent">
-            <Wallet className="h-5 w-5" />
+        {/* Horizontally Scrollable Category Filter Chips sitting directly inside the warm fade */}
+        <section aria-label="Filter by category" className="mt-1">
+          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-5 pb-1 sm:px-6 md:px-7">
+            <button
+              type="button"
+              onClick={() => setSelectedCategoryId("all")}
+              aria-pressed={selectedCategoryId === "all"}
+              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-150 active:scale-95 sm:text-sm ${
+                selectedCategoryId === "all"
+                  ? "bg-accent text-accent-foreground shadow-sm"
+                  : "bg-black/25 text-white/90 backdrop-blur-md hover:bg-black/40 hover:text-white"
+              }`}
+            >
+              All
+            </button>
+
+            {categories.map((category) => {
+              const isActive = selectedCategoryId === category.id;
+              return (
+                <button
+                  key={category.id}
+                  type="button"
+                  onClick={() => setSelectedCategoryId(category.id)}
+                  aria-pressed={isActive}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs transition-all duration-150 active:scale-95 sm:text-sm ${
+                    isActive
+                      ? "bg-accent font-semibold text-accent-foreground shadow-sm"
+                      : "bg-black/25 font-normal text-white/90 backdrop-blur-md hover:bg-black/40 hover:text-white"
+                  }`}
+                >
+                  <span>{category.name}</span>
+                  <span aria-hidden="true" className="text-[13px] leading-none">
+                    {category.emoji}
+                  </span>
+                </button>
+              );
+            })}
+
+            {hasUncategorizedWishes && (
+              <button
+                type="button"
+                onClick={() => setSelectedCategoryId(UNCATEGORIZED_FILTER_ID)}
+                aria-pressed={selectedCategoryId === UNCATEGORIZED_FILTER_ID}
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs transition-all duration-150 active:scale-95 sm:text-sm ${
+                  selectedCategoryId === UNCATEGORIZED_FILTER_ID
+                    ? "bg-accent font-semibold text-accent-foreground shadow-sm"
+                    : "bg-black/25 font-normal text-white/90 backdrop-blur-md hover:bg-black/40 hover:text-white"
+                }`}
+              >
+                Uncategorized
+              </button>
+            )}
+
+            <Link
+              href="/settings#categories"
+              title="Manage categories"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-black/20 px-3 py-1.5 text-xs font-medium text-white/75 backdrop-blur-md transition-all duration-150 hover:bg-black/35 hover:text-white active:scale-95"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>Manage</span>
+            </Link>
           </div>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-white sm:text-base">
-              Total:{" "}
-              <span className="text-accent">
-                {formatTotalBudget(totalAmount, currency)}
-              </span>{" "}
-              for {visibleWishes.length} {wishWord}
-            </p>
-            {unpricedCount > 0 && (
-              <p className="text-xs text-zinc-400">
-                {unpricedCount}{" "}
-                {unpricedCount === 1 ? "wish has" : "wishes have"} no price set
+        </section>
+      </div>
+
+      {/* Main Content Area */}
+      <div className="space-y-4 px-4 pt-1 sm:px-6 md:px-7">
+        {/* Error banner (server load error) */}
+        {loadError && (
+          <div
+            role="alert"
+            className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-200 ring-1 ring-red-500/30"
+          >
+            {loadError}
+          </div>
+        )}
+
+        {/* Single Compact Utility Row: Status Switch + Inline Budget + Search/Sort Controls */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Compact Status Pill Switch ("Wanted" vs "Got it") */}
+            <div
+              role="tablist"
+              aria-label="Wish status filter"
+              className="inline-flex items-center rounded-full bg-card p-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeStatus === "wanted"}
+                onClick={() => setActiveStatus("wanted")}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-all duration-150 active:scale-[0.98] ${
+                  activeStatus === "wanted"
+                    ? "bg-white text-background shadow-sm"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <span>Wanted</span>
+                <span
+                  className={`tabular-nums ${
+                    activeStatus === "wanted"
+                      ? "text-background/70"
+                      : "text-zinc-500"
+                  }`}
+                >
+                  {wantedCount}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeStatus === "got"}
+                onClick={() => setActiveStatus("got")}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-all duration-150 active:scale-[0.98] ${
+                  activeStatus === "got"
+                    ? "bg-white text-background shadow-sm"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                <span>Got it</span>
+                <span
+                  className={`tabular-nums ${
+                    activeStatus === "got"
+                      ? "text-background/70"
+                      : "text-zinc-500"
+                  }`}
+                >
+                  {gotCount}
+                </span>
+              </button>
+            </div>
+
+            {/* Quiet Inline Budget Stat (no bordered box or icon tile) */}
+            {visibleWishes.length > 0 && (
+              <p
+                className="text-xs text-zinc-400"
+                title={
+                  unpricedCount > 0
+                    ? `${unpricedCount} ${unpricedCount === 1 ? "wish has" : "wishes have"} no price set`
+                    : undefined
+                }
+              >
+                <span className="font-semibold tabular-nums text-white">
+                  {formatTotalBudget(totalAmount, currency)}
+                </span>
+                <span className="mx-1.5 text-zinc-600">·</span>
+                <span>
+                  {visibleWishes.length} {wishWord}
+                </span>
               </p>
             )}
           </div>
-        </div>
 
-        {/* Status Tab Toggle ("Wanted" vs "Got it") */}
-        <div
-          role="tablist"
-          aria-label="Wish status filter"
-          className="grid grid-cols-2 rounded-xl border border-border bg-card p-1 sm:inline-flex"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeStatus === "wanted"}
-            onClick={() => setActiveStatus("wanted")}
-            className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all duration-150 active:scale-[0.98] sm:text-sm ${
-              activeStatus === "wanted"
-                ? "bg-accent text-accent-foreground shadow-sm"
-                : "text-zinc-400 hover:text-white"
-            }`}
-          >
-            <Heart className="h-3.5 w-3.5" />
-            <span>Wanted</span>
-            <span
-              className={`rounded-full px-1.5 py-0.5 text-[11px] ${
-                activeStatus === "wanted"
-                  ? "bg-black/15 text-accent-foreground"
-                  : "bg-zinc-800 text-zinc-300"
-              }`}
-            >
-              {wantedCount}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeStatus === "got"}
-            onClick={() => setActiveStatus("got")}
-            className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all duration-150 active:scale-[0.98] sm:text-sm ${
-              activeStatus === "got"
-                ? "bg-accent text-accent-foreground shadow-sm"
-                : "text-zinc-400 hover:text-white"
-            }`}
-          >
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            <span>Got it</span>
-            <span
-              className={`rounded-full px-1.5 py-0.5 text-[11px] ${
-                activeStatus === "got"
-                  ? "bg-black/15 text-accent-foreground"
-                  : "bg-zinc-800 text-zinc-300"
-              }`}
-            >
-              {gotCount}
-            </span>
-          </button>
-        </div>
-      </div>
-
-      {/* Horizontally Scrollable Custom Category Filter Chips */}
-      <section aria-label="Filter by category">
-        <div className="no-scrollbar -mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
-          <button
-            type="button"
-            onClick={() => setSelectedCategoryId("all")}
-            aria-pressed={selectedCategoryId === "all"}
-            className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition-all duration-150 active:scale-95 sm:text-sm ${
-              selectedCategoryId === "all"
-                ? "bg-accent text-accent-foreground shadow-sm"
-                : "border border-border bg-card text-zinc-300 hover:bg-card-hover hover:text-white"
-            }`}
-          >
-            All
-          </button>
-
-          {categories.map((category) => {
-            const isActive = selectedCategoryId === category.id;
-            return (
-              <button
-                key={category.id}
-                type="button"
-                onClick={() => setSelectedCategoryId(category.id)}
-                aria-pressed={isActive}
-                style={
-                  isActive
-                    ? undefined
-                    : {
-                        borderColor: `${category.color}40`,
-                      }
-                }
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition-all duration-150 active:scale-95 sm:text-sm ${
-                  isActive
-                    ? "border-accent bg-accent font-semibold text-accent-foreground shadow-sm"
-                    : "bg-card text-zinc-200 hover:bg-card-hover hover:text-white"
-                }`}
-              >
-                <span aria-hidden="true">{category.emoji}</span>
-                <span>{category.name}</span>
-              </button>
-            );
-          })}
-
-          {hasUncategorizedWishes && (
+          {/* Right: Compact Search Toggle + Borderless Sort Select */}
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setSelectedCategoryId(UNCATEGORIZED_FILTER_ID)}
-              aria-pressed={selectedCategoryId === UNCATEGORIZED_FILTER_ID}
-              className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-medium transition-all duration-150 active:scale-95 sm:text-sm ${
-                selectedCategoryId === UNCATEGORIZED_FILTER_ID
-                  ? "border-accent bg-accent font-semibold text-accent-foreground shadow-sm"
-                  : "border-zinc-700 bg-card text-zinc-300 hover:bg-card-hover hover:text-white"
+              onClick={handleToggleSearch}
+              aria-label="Search wishes"
+              aria-expanded={isSearchOpen || Boolean(searchQuery)}
+              className={`flex h-8 w-8 items-center justify-center rounded-full transition-all duration-150 active:scale-95 ${
+                isSearchOpen || searchQuery
+                  ? "bg-white text-background"
+                  : "bg-card text-zinc-400 hover:bg-card-hover hover:text-white"
               }`}
             >
-              Uncategorized
+              <Search className="h-3.5 w-3.5" />
             </button>
-          )}
 
-          {/* Quick shortcut to manage custom categories in Settings */}
-          <Link
-            href="/settings#categories"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-dashed border-zinc-700 px-3 py-2 text-xs font-medium text-zinc-400 transition-all duration-150 hover:border-accent/60 hover:text-accent active:scale-95"
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            <span>Manage</span>
-          </Link>
+            <div className="relative">
+              <ArrowUpDown className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortOption)}
+                aria-label="Sort wishes"
+                className="h-8 appearance-none rounded-full bg-card pl-8 pr-4 text-xs font-medium text-zinc-200 transition hover:bg-card-hover hover:text-white focus:outline-none focus:ring-2 focus:ring-accent"
+              >
+                <option value="priority" className="bg-card text-white">
+                  Priority
+                </option>
+                <option value="price_asc" className="bg-card text-white">
+                  Price: Low to High
+                </option>
+                <option value="price_desc" className="bg-card text-white">
+                  Price: High to Low
+                </option>
+                <option value="newest" className="bg-card text-white">
+                  Newest
+                </option>
+              </select>
+            </div>
+          </div>
         </div>
-      </section>
 
-      {/* Search Box + Sort Dropdown */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        {/* Search input */}
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search wishes by name, note, or category..."
-            aria-label="Search wishes"
-            className="w-full rounded-xl border border-border bg-card py-2.5 pl-10 pr-9 text-sm text-white placeholder:text-zinc-500 transition focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
-          />
-          {searchQuery && (
+        {/* Expandable Borderless Search Input */}
+        {(isSearchOpen || searchQuery) && (
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+            <input
+              ref={searchInputRef}
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search wishes by name, note, or category..."
+              aria-label="Search wishes"
+              className="w-full rounded-2xl bg-card py-2.5 pl-10 pr-9 text-sm text-white placeholder:text-zinc-500 transition focus:bg-[#222227] focus:outline-none focus:ring-2 focus:ring-accent/70"
+            />
             <button
               type="button"
-              onClick={() => setSearchQuery("")}
-              aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-zinc-400 transition hover:bg-card-hover hover:text-white"
+              onClick={() => {
+                setSearchQuery("");
+                setIsSearchOpen(false);
+              }}
+              aria-label="Close search"
+              className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/10 hover:text-white"
             >
               <X className="h-3.5 w-3.5" />
             </button>
-          )}
-        </div>
+          </div>
+        )}
 
-        {/* Sort dropdown */}
-        <div className="relative shrink-0 sm:w-52">
-          <ArrowUpDown className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as SortOption)}
-            aria-label="Sort wishes"
-            className="w-full appearance-none rounded-xl border border-border bg-card py-2.5 pl-10 pr-8 text-sm font-medium text-white transition focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
+        {/* Wishes List / Grid OR Contextual Empty State */}
+        {visibleWishes.length > 0 ? (
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={handleDragEnd}
           >
-            <option value="priority">Sort: Priority</option>
-            <option value="price_asc">Price: Low to High</option>
-            <option value="price_desc">Price: High to Low</option>
-            <option value="newest">Sort: Newest</option>
-          </select>
-        </div>
-      </div>
-
-      {/* Subtle hint when drag-to-reorder is active */}
-      {isDragEnabled && visibleWishes.length > 1 && (
-        <p className="flex items-center gap-1.5 text-xs text-zinc-400">
-          <GripVertical className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
-          <span>
-            Tip: Drag the handle on a card to reorder wishes within the same
-            priority.
-          </span>
-          <span className="hidden md:inline">
-            {" "}
-            Press{" "}
-            <kbd className="rounded border border-zinc-700 bg-card px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">
-              N
-            </kbd>{" "}
-            to add a wish.
-          </span>
-        </p>
-      )}
-
-      {/* Wishes List / Grid OR Contextual Empty State */}
-      {visibleWishes.length > 0 ? (
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={handleDragEnd}
-        >
-          <SortableContext
-            items={visibleWishes.map((w) => w.id)}
-            strategy={rectSortingStrategy}
-          >
-            <section
-              aria-label={
-                activeStatus === "wanted" ? "Wanted wishes" : "Fulfilled wishes"
-              }
-              className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+            <SortableContext
+              items={visibleWishes.map((w) => w.id)}
+              strategy={rectSortingStrategy}
             >
-              {visibleWishes.map((wish) => (
-                <SortableWishCard
-                  key={wish.id}
-                  wish={wish}
-                  commentCount={(commentsByWishId[wish.id] ?? []).length}
-                  isBusy={busyWishId === wish.id}
-                  isDragEnabled={isDragEnabled}
-                  onToggleStatus={handleToggleStatus}
-                  onRequestDelete={setWishToDelete}
-                  onOpenComments={setActiveCommentWish}
-                />
-              ))}
-            </section>
-          </SortableContext>
-        </DndContext>
-      ) : hasActiveFilters ? (
-        // Empty state: active search or category filter returned no matches
-        <section className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-12 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-800 text-zinc-300">
-            <Search className="h-6 w-6" />
-          </div>
-          <h2 className="mt-4 font-display text-2xl tracking-wide text-white">
-            NO MATCHING WISHES
-          </h2>
-          <p className="mt-2 max-w-md text-sm text-zinc-400">
-            We couldn&apos;t find any{" "}
-            {activeStatus === "got" ? "fulfilled " : ""}wishes matching your
-            current filter or search.
-          </p>
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="mt-5 inline-flex items-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold text-white transition-all duration-150 hover:bg-card-hover active:scale-[0.98]"
-          >
-            Clear filters
-          </button>
-        </section>
-      ) : activeStatus === "got" ? (
-        // Empty state: no fulfilled wishes yet
-        <section className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-14 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400">
-            <CheckCircle2 className="h-7 w-7" />
-          </div>
-          <h2 className="mt-4 font-display text-2xl tracking-wide text-white sm:text-3xl">
-            NO FULFILLED WISHES YET
-          </h2>
-          <p className="mt-2 max-w-md text-sm text-zinc-400">
-            When you buy or receive something from your wishlist, mark it as
-            &quot;Got it&quot; from the card menu and it will show up here.
-          </p>
-          <button
-            type="button"
-            onClick={() => setActiveStatus("wanted")}
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-accent-foreground transition-all duration-150 hover:bg-accent-hover active:scale-[0.98]"
-          >
-            Back to Wanted
-          </button>
-        </section>
-      ) : (
-        // Empty state: brand-new user with zero wanted wishes
-        <section className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-14 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent/15 text-accent">
-            <Sparkles className="h-7 w-7" />
-          </div>
-          <h2 className="mt-4 font-display text-2xl tracking-wide text-white sm:text-3xl">
-            YOUR WISHLIST IS EMPTY
-          </h2>
-          <p className="mt-2 max-w-md text-sm text-zinc-400">
-            Save gift ideas, gadgets, books, or dream purchases with photos,
-            prices, and priority levels.
-          </p>
-          <Link
-            href="/add"
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-accent-foreground transition-all duration-150 hover:bg-accent-hover active:scale-[0.98]"
-          >
-            <Plus className="h-4 w-4" strokeWidth={2.5} />
-            <span>Add your first wish</span>
-          </Link>
-        </section>
-      )}
+              <section
+                aria-label={
+                  activeStatus === "wanted"
+                    ? "Wanted wishes"
+                    : "Fulfilled wishes"
+                }
+                className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+              >
+                {visibleWishes.map((wish) => (
+                  <SortableWishCard
+                    key={wish.id}
+                    wish={wish}
+                    commentCount={(commentsByWishId[wish.id] ?? []).length}
+                    isBusy={busyWishId === wish.id}
+                    isDragEnabled={isDragEnabled}
+                    onToggleStatus={handleToggleStatus}
+                    onRequestDelete={setWishToDelete}
+                    onOpenComments={setActiveCommentWish}
+                  />
+                ))}
+              </section>
+            </SortableContext>
+          </DndContext>
+        ) : hasActiveFilters ? (
+          // Empty state: active search or category filter returned no matches
+          <section className="flex flex-col items-center justify-center rounded-2xl bg-card px-6 py-12 text-center">
+            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-white/[0.06] text-zinc-300">
+              <Search className="h-5 w-5" />
+            </div>
+            <h2 className="mt-4 font-display text-2xl text-white">
+              No matching wishes
+            </h2>
+            <p className="mt-1.5 max-w-sm text-sm text-zinc-400">
+              Nothing in your{" "}
+              {activeStatus === "got" ? "fulfilled " : ""}list matches this
+              filter.
+            </p>
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="mt-5 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-semibold text-background transition-all duration-150 hover:bg-zinc-200 active:scale-[0.98]"
+            >
+              Clear filters
+            </button>
+          </section>
+        ) : activeStatus === "got" ? (
+          // Empty state: no fulfilled wishes yet
+          <section className="flex flex-col items-center justify-center rounded-2xl bg-card px-6 py-14 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400">
+              <CheckCircle2 className="h-6 w-6" />
+            </div>
+            <h2 className="mt-4 font-display text-2xl text-white sm:text-3xl">
+              No fulfilled wishes yet
+            </h2>
+            <p className="mt-1.5 max-w-sm text-sm text-zinc-400">
+              Mark any wish as &quot;Got it&quot; from its menu and it will
+              appear here.
+            </p>
+            <button
+              type="button"
+              onClick={() => setActiveStatus("wanted")}
+              className="mt-6 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-accent-foreground transition-all duration-150 hover:bg-accent-hover active:scale-[0.98]"
+            >
+              Back to Wanted
+            </button>
+          </section>
+        ) : (
+          // Empty state: brand-new user with zero wanted wishes
+          <section className="flex flex-col items-center justify-center rounded-2xl bg-card px-6 py-14 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/[0.06] text-zinc-200">
+              <Gift className="h-6 w-6" />
+            </div>
+            <h2 className="mt-4 font-display text-2xl text-white sm:text-3xl">
+              Your wishlist is empty
+            </h2>
+            <p className="mt-1.5 max-w-sm text-sm text-zinc-400">
+              Save gift ideas, gadgets, books, or dream purchases with photos
+              and prices.
+            </p>
+            <Link
+              href="/add"
+              className="mt-6 inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-semibold text-accent-foreground transition-all duration-150 hover:bg-accent-hover active:scale-[0.98]"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.5} />
+              <span>Add your first wish</span>
+            </Link>
+          </section>
+        )}
+      </div>
 
       {/* Delete confirmation dialog */}
       <DeleteWishModal

@@ -149,12 +149,12 @@ export default function LoginForm({
   }
 
   return (
-    <div className="space-y-6">
-      {/* Mode toggle tabs: Log in vs Sign up */}
+    <div className="space-y-5">
+      {/* Mode toggle tabs: Log in vs Sign up (matches BottomTabBar's crisp white pill) */}
       <div
         role="tablist"
         aria-label="Authentication mode"
-        className="grid grid-cols-2 rounded-xl border border-border bg-background p-1"
+        className="grid grid-cols-2 rounded-full bg-card p-1"
       >
         <button
           type="button"
@@ -162,10 +162,10 @@ export default function LoginForm({
           aria-selected={mode === "login"}
           disabled={isBusy}
           onClick={() => switchMode("login")}
-          className={`rounded-lg py-2 text-sm font-medium transition ${
+          className={`rounded-full py-2 text-xs font-semibold transition sm:text-sm ${
             mode === "login"
-              ? "bg-card text-white shadow-sm"
-              : "text-zinc-400 hover:text-zinc-200"
+              ? "bg-white text-background shadow-sm"
+              : "text-zinc-400 hover:text-white"
           }`}
         >
           Log in
@@ -176,10 +176,10 @@ export default function LoginForm({
           aria-selected={mode === "signup"}
           disabled={isBusy}
           onClick={() => switchMode("signup")}
-          className={`rounded-lg py-2 text-sm font-medium transition ${
+          className={`rounded-full py-2 text-xs font-semibold transition sm:text-sm ${
             mode === "signup"
-              ? "bg-card text-white shadow-sm"
-              : "text-zinc-400 hover:text-zinc-200"
+              ? "bg-white text-background shadow-sm"
+              : "text-zinc-400 hover:text-white"
           }`}
         >
           Create account
@@ -190,7 +190,7 @@ export default function LoginForm({
       {errorMessage && (
         <div
           role="alert"
-          className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200"
+          className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-200 ring-1 ring-red-500/30"
         >
           {errorMessage}
         </div>
@@ -200,7 +200,7 @@ export default function LoginForm({
       {infoMessage && (
         <div
           role="status"
-          className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200"
+          className="rounded-2xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200 ring-1 ring-emerald-500/30"
         >
           {infoMessage}
         </div>
@@ -211,7 +211,7 @@ export default function LoginForm({
         type="button"
         onClick={handleGoogleLogin}
         disabled={isBusy}
-        className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-background px-4 py-3 text-sm font-medium text-white transition hover:bg-card-hover disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex w-full items-center justify-center gap-3 rounded-full bg-card px-4 py-3 text-sm font-medium text-white transition hover:bg-card-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {isGoogleLoading ? (
           <span
@@ -249,20 +249,18 @@ export default function LoginForm({
 
       {/* Divider */}
       <div className="relative flex items-center">
-        <div className="flex-grow border-t border-border" />
-        <span className="mx-3 text-xs uppercase tracking-wider text-zinc-500">
-          or with email
-        </span>
-        <div className="flex-grow border-t border-border" />
+        <div className="flex-grow border-t border-white/[0.08]" />
+        <span className="mx-3 text-xs text-zinc-500">or with email</span>
+        <div className="flex-grow border-t border-white/[0.08]" />
       </div>
 
       {/* Email + Password form */}
-      <form onSubmit={handleEmailSubmit} className="space-y-4">
+      <form onSubmit={handleEmailSubmit} className="space-y-3.5">
         {mode === "signup" && (
           <div>
             <label
               htmlFor="full-name"
-              className="mb-1.5 block text-xs font-medium text-zinc-300"
+              className="mb-1.5 block text-xs font-medium text-zinc-400"
             >
               Your name
             </label>
@@ -274,7 +272,7 @@ export default function LoginForm({
               placeholder="e.g. Priya Sharma"
               autoComplete="name"
               disabled={isBusy}
-              className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-accent"
+              className="w-full rounded-2xl bg-card px-4 py-3 text-sm text-white placeholder-zinc-500 outline-none transition focus:bg-[#222227] focus:ring-2 focus:ring-accent/80"
             />
           </div>
         )}
@@ -282,9 +280,9 @@ export default function LoginForm({
         <div>
           <label
             htmlFor="email"
-            className="mb-1.5 block text-xs font-medium text-zinc-300"
+            className="mb-1.5 block text-xs font-medium text-zinc-400"
           >
-            Email address
+            Email
           </label>
           <input
             id="email"
@@ -295,14 +293,14 @@ export default function LoginForm({
             placeholder="you@example.com"
             autoComplete="email"
             disabled={isBusy}
-            className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-accent"
+            className="w-full rounded-2xl bg-card px-4 py-3 text-sm text-white placeholder-zinc-500 outline-none transition focus:bg-[#222227] focus:ring-2 focus:ring-accent/80"
           />
         </div>
 
         <div>
           <label
             htmlFor="password"
-            className="mb-1.5 block text-xs font-medium text-zinc-300"
+            className="mb-1.5 block text-xs font-medium text-zinc-400"
           >
             Password
           </label>
@@ -320,14 +318,14 @@ export default function LoginForm({
               mode === "login" ? "current-password" : "new-password"
             }
             disabled={isBusy}
-            className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-accent"
+            className="w-full rounded-2xl bg-card px-4 py-3 text-sm text-white placeholder-zinc-500 outline-none transition focus:bg-[#222227] focus:ring-2 focus:ring-accent/80"
           />
         </div>
 
         <button
           type="submit"
           disabled={isBusy}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-accent-foreground transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-accent px-4 py-3.5 text-sm font-semibold text-accent-foreground transition hover:bg-accent-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isEmailLoading && (
             <span

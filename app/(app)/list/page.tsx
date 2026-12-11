@@ -127,22 +127,19 @@ export default async function MyListPage() {
   const currency = profile?.currency || "INR";
 
   return (
-    <div className="space-y-6">
-      {/* Orange-to-red gradient header with "My wishlist", greeting, and avatar */}
-      <Header
-        name={displayName}
-        email={user.email ?? ""}
-        avatarUrl={avatarUrl}
-      />
-
-      {/* Interactive wishlist with filters, search, sort, budget summary, and card grid */}
-      <WishListClient
-        initialWishes={wishes}
-        initialCommentsByWishId={commentsByWishId}
-        categories={categories}
-        currency={currency}
-        loadError={loadError}
-      />
-    </div>
+    <WishListClient
+      header={
+        <Header
+          name={displayName}
+          email={user.email ?? ""}
+          avatarUrl={avatarUrl}
+        />
+      }
+      initialWishes={wishes}
+      initialCommentsByWishId={commentsByWishId}
+      categories={categories}
+      currency={currency}
+      loadError={loadError}
+    />
   );
 }

@@ -43,7 +43,7 @@ export const PRIORITY_CONFIG: Record<WishPriority, PriorityMeta> = {
   dream_big: {
     label: "Dream big",
     emoji: "🌈",
-    color: "#A855F7",
+    color: "#EC6B8B",
     rank: 5,
   },
 };
@@ -87,6 +87,21 @@ export function formatTotalBudget(
   currency: string = "INR"
 ): string {
   return formatPrice(total, currency) ?? "₹0";
+}
+
+/**
+ * Picks dark or white text for solid category pills so every custom hex color
+ * stays high-contrast without needing a washed-out translucent border pill.
+ */
+export function getPillTextColor(hex: string): string {
+  const cleaned = hex.replace("#", "").trim();
+  if (cleaned.length !== 6) return "#0E0E10";
+  const r = parseInt(cleaned.slice(0, 2), 16);
+  const g = parseInt(cleaned.slice(2, 4), 16);
+  const b = parseInt(cleaned.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return "#0E0E10";
+  const luminance = (r * 299 + g * 587 + b * 114) / 1000;
+  return luminance >= 145 ? "#0E0E10" : "#FFFFFF";
 }
 
 /**
