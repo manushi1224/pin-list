@@ -92,13 +92,29 @@ create index comments_share_id_idx on public.comments(share_id);
 create index comments_wish_id_idx on public.comments(wish_id);
 
 -- -----------------------------------------------------------------------------
--- 4. ROW LEVEL SECURITY (RLS)
+-- 4. ROW LEVEL SECURITY (RLS) & DATA API GRANTS
 -- -----------------------------------------------------------------------------
 alter table public.profiles enable row level security;
 alter table public.categories enable row level security;
 alter table public.wishes enable row level security;
 alter table public.shares enable row level security;
 alter table public.comments enable row level security;
+
+-- Explicit table grants (required on newer Supabase projects where new tables
+-- are not automatically exposed to anon/authenticated in the Data API).
+-- RLS policies below control which rows each role can actually access.
+grant usage on schema public to anon, authenticated;
+
+grant select, insert, update, delete on table public.profiles to authenticated;
+grant select, insert, update, delete on table public.categories to authenticated;
+grant select, insert, update, delete on table public.wishes to authenticated;
+grant select, insert, update, delete on table public.shares to authenticated;
+grant select, insert, delete on table public.comments to authenticated;
+
+grant select on table public.categories to anon;
+grant select on table public.wishes to anon;
+grant select on table public.shares to anon;
+grant select, insert on table public.comments to anon;
 
 -- ---- PROFILES POLICIES ----
 -- Users can read, create, update, and delete only their own profile

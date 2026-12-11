@@ -26,7 +26,7 @@ export const FRIENDLY_FETCH_ERROR =
 
 // Safety limits
 const FETCH_TIMEOUT_MS = 5000; // 5-second total budget
-const MAX_RESPONSE_BYTES = 750 * 1024; // Read at most 750 KB of HTML
+const MAX_RESPONSE_BYTES = 1536 * 1024; // Read at most 1.5 MB of HTML (many stores put JSON-LD near the end)
 const MAX_REDIRECTS = 3;
 const MAX_TITLE_LENGTH = 120;
 const MAX_DESCRIPTION_LENGTH = 500;
@@ -257,7 +257,7 @@ async function readResponseUpToLimit(
       if (value.byteLength >= remaining) {
         chunks.push(value.subarray(0, remaining));
         totalBytes += remaining;
-        await reader.cancel().catch(() => {});
+        await reader.cancel().catch(() => { });
         break;
       }
 
@@ -479,7 +479,8 @@ function extractJsonLdImage(imageField: unknown, baseUrl: string): string | null
     const record = imageField as Record<string, unknown>;
     return (
       resolveImageUrl(record.url, baseUrl) ??
-      resolveImageUrl(record.contentUrl, baseUrl)
+      resolveImageUrl(record.contentUrl, baseUrl) ??
+      resolveImageUrl(record.thumbnailUrl, baseUrl)
     );
   }
 
@@ -501,20 +502,36 @@ function extractJsonLdOffer(offersField: unknown): {
     if (!item || typeof item !== "object") continue;
     const offer = item as Record<string, unknown>;
 
-    const priceSpec =
-      offer.priceSpecification && typeof offer.priceSpecification === "object"
-        ? (offer.priceSpecification as Record<string, unknown>)
-        : null;
+    const rawPriceSpecs = Array.isArray(offer.priceSpecification)
+      ? offer.priceSpecification
+      : offer.priceSpecification && typeof offer.priceSpecification === "object"
+        ? [offer.priceSpecification]
+        : [];
+
+    let specPrice: number | null = null;
+    let specCurrency: string | null = null;
+    for (const entry of rawPriceSpecs) {
+      if (!entry || typeof entry !== "object") continue;
+      const spec = entry as Record<string, unknown>;
+      if (specPrice === null) {
+        specPrice =
+          parsePriceValue(spec.price) ??
+          parsePriceValue(spec.minPrice) ??
+          parsePriceValue(spec.maxPrice);
+      }
+      if (!specCurrency) {
+        specCurrency = parseCurrencyCode(spec.priceCurrency);
+      }
+    }
 
     const price =
       parsePriceValue(offer.price) ??
       parsePriceValue(offer.lowPrice) ??
-      parsePriceValue(priceSpec?.price) ??
+      specPrice ??
       parsePriceValue(offer.highPrice);
 
     const currency =
-      parseCurrencyCode(offer.priceCurrency) ??
-      parseCurrencyCode(priceSpec?.priceCurrency);
+      parseCurrencyCode(offer.priceCurrency) ?? specCurrency;
 
     if (price !== null) {
       return { price, currency };
@@ -586,7 +603,7 @@ function extractJsonLdProduct(html: string, baseUrl: string): LinkPreviewData {
   };
 
   const scriptRegex =
-    /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+    /<script\b[^>]*type\s*=\s*(?:"application\/ld\+json[^"]*"|'application\/ld\+json[^']*'|application\/ld\+json\b)[^>]*>([\s\S]*?)<\/script>/gi;
 
   let match: RegExpExecArray | null;
   while ((match = scriptRegex.exec(html)) !== null) {
@@ -598,17 +615,36 @@ function extractJsonLdProduct(html: string, baseUrl: string): LinkPreviewData {
       const product = findProductNode(parsed);
       if (!product) continue;
 
+      // Support ProductGroup schemas where image/offers live inside hasVariant
+      const variants = Array.isArray(product.hasVariant)
+        ? product.hasVariant
+        : product.hasVariant && typeof product.hasVariant === "object"
+          ? [product.hasVariant]
+          : [];
+      const firstVariant =
+        variants.find((v) => v && typeof v === "object") as
+        | Record<string, unknown>
+        | undefined;
+
       if (!result.title) {
-        result.title = cleanText(product.name, MAX_TITLE_LENGTH);
+        result.title =
+          cleanText(product.name, MAX_TITLE_LENGTH) ??
+          cleanText(firstVariant?.name, MAX_TITLE_LENGTH);
       }
       if (!result.description) {
-        result.description = cleanText(product.description, MAX_DESCRIPTION_LENGTH);
+        result.description =
+          cleanText(product.description, MAX_DESCRIPTION_LENGTH) ??
+          cleanText(firstVariant?.description, MAX_DESCRIPTION_LENGTH);
       }
       if (!result.image) {
-        result.image = extractJsonLdImage(product.image, baseUrl);
+        result.image =
+          extractJsonLdImage(product.image, baseUrl) ??
+          extractJsonLdImage(firstVariant?.image, baseUrl);
       }
       if (result.price === null) {
-        const offer = extractJsonLdOffer(product.offers);
+        const offer = extractJsonLdOffer(
+          product.offers ?? firstVariant?.offers
+        );
         result.price = offer.price;
         if (!result.currency && offer.currency) {
           result.currency = offer.currency;
@@ -620,6 +656,127 @@ function extractJsonLdProduct(html: string, baseUrl: string): LinkPreviewData {
   }
 
   return result;
+}
+
+/**
+ * Fallback image extraction from HTML tags when JSON-LD and OG/Twitter tags have no image:
+ * - <link rel="image_src" href="...">
+ * - Amazon-style <img id="landingImage" data-old-hires="..." data-a-dynamic-image="...">
+ * - Microdata <img itemprop="image" src="...">
+ */
+function extractFallbackHtmlImage(html: string, baseUrl: string): string | null {
+  // 1. <link rel="image_src" href="...">
+  const linkRegex = /<link\b[^>]*>/gi;
+  let linkMatch: RegExpExecArray | null;
+  while ((linkMatch = linkRegex.exec(html)) !== null) {
+    const attrs = parseTagAttributes(linkMatch[0]);
+    if (attrs.rel?.toLowerCase() === "image_src" && attrs.href) {
+      const resolved = resolveImageUrl(attrs.href, baseUrl);
+      if (resolved) return resolved;
+    }
+  }
+
+  // 2. Product <img> tags with id="landingImage" or itemprop="image"
+  const imgRegex = /<img\b[^>]*>/gi;
+  let imgMatch: RegExpExecArray | null;
+  while ((imgMatch = imgRegex.exec(html)) !== null) {
+    const attrs = parseTagAttributes(imgMatch[0]);
+    const isProductImg =
+      attrs.id === "landingImage" ||
+      attrs.id === "imgBlkFront" ||
+      attrs.itemprop?.toLowerCase() === "image";
+
+    if (!isProductImg) continue;
+
+    // Amazon high-res attribute
+    if (attrs["data-old-hires"]) {
+      const resolved = resolveImageUrl(attrs["data-old-hires"], baseUrl);
+      if (resolved) return resolved;
+    }
+
+    // Amazon dynamic image JSON map: {"https://...":[500,500], ...}
+    if (attrs["data-a-dynamic-image"]) {
+      try {
+        const dynamicMap = JSON.parse(
+          decodeHtmlEntities(attrs["data-a-dynamic-image"])
+        ) as Record<string, unknown>;
+        const firstUrl = Object.keys(dynamicMap)[0];
+        if (firstUrl) {
+          const resolved = resolveImageUrl(firstUrl, baseUrl);
+          if (resolved) return resolved;
+        }
+      } catch {
+        // Ignore malformed JSON attribute
+      }
+    }
+
+    const srcCandidate = attrs.src ?? attrs["data-src"];
+    if (srcCandidate) {
+      const resolved = resolveImageUrl(srcCandidate, baseUrl);
+      if (resolved) return resolved;
+    }
+  }
+
+  // 3. Embedded product gallery JSON (e.g. Amazon "hiRes" / "large" image URLs)
+  const hiResMatch = html.match(/"hiRes"\s*:\s*"(https?:\/\/[^"]+)"/i);
+  if (hiResMatch) {
+    const resolved = resolveImageUrl(hiResMatch[1], baseUrl);
+    if (resolved) return resolved;
+  }
+
+  return null;
+}
+
+/**
+ * Fallback price/currency extraction from HTML markup when JSON-LD and meta tags omit price:
+ * - Embedded product JSON ("priceAmount": 1991.00, "currencyCode": "INR")
+ * - Amazon price spans (<span class="a-price-whole">1,991</span>)
+ */
+function extractFallbackHtmlPrice(html: string): {
+  price: number | null;
+  currency: string | null;
+} {
+  // 1. Embedded JSON priceAmount (used by Amazon and similar storefronts)
+  const priceAmountMatch = html.match(
+    /"priceAmount"\s*:\s*["']?(\d+(?:\.\d{1,2})?)["']?/i
+  );
+  if (priceAmountMatch) {
+    const price = parsePriceValue(priceAmountMatch[1]);
+    if (price !== null) {
+      // Look near priceAmount for currencyCode (e.g. "INR", "USD")
+      const start = Math.max(0, (priceAmountMatch.index ?? 0) - 200);
+      const end = Math.min(html.length, (priceAmountMatch.index ?? 0) + 400);
+      const snippet = html.slice(start, end);
+      const currencyMatch = snippet.match(
+        /"(?:currencyCode|currency|priceCurrency)"\s*:\s*"([A-Z]{3})"/i
+      );
+      return {
+        price,
+        currency: parseCurrencyCode(currencyMatch?.[1]),
+      };
+    }
+  }
+
+  // 2. Amazon-style visible price spans (<span class="a-price-whole">1,991</span>)
+  const wholeMatch = html.match(
+    /class\s*=\s*["'][^"']*\ba-price-whole\b[^"']*["'][^>]*>([\d,]+)/i
+  );
+  if (wholeMatch) {
+    const start = wholeMatch.index ?? 0;
+    const afterWhole = html.slice(start, start + 250);
+    const fractionMatch = afterWhole.match(
+      /class\s*=\s*["'][^"']*\ba-price-fraction\b[^"']*["'][^>]*>(\d{1,2})/i
+    );
+    const combined = fractionMatch
+      ? `${wholeMatch[1]}.${fractionMatch[1]}`
+      : wholeMatch[1];
+    const price = parsePriceValue(combined);
+    if (price !== null) {
+      return { price, currency: null };
+    }
+  }
+
+  return { price: null, currency: null };
 }
 
 /**
@@ -646,14 +803,16 @@ export function parseProductMetadata(
     cleanText(meta.get("description"), MAX_DESCRIPTION_LENGTH) ??
     jsonLd.description;
 
-  // Image: prefer JSON-LD product image, then Open Graph, then Twitter card
+  // Image: prefer JSON-LD product image, then Open Graph, Twitter, microdata, and HTML fallbacks
   const image =
     jsonLd.image ??
     resolveImageUrl(meta.get("og:image:secure_url"), pageUrl) ??
     resolveImageUrl(meta.get("og:image"), pageUrl) ??
     resolveImageUrl(meta.get("og:image:url"), pageUrl) ??
     resolveImageUrl(meta.get("twitter:image"), pageUrl) ??
-    resolveImageUrl(meta.get("twitter:image:src"), pageUrl);
+    resolveImageUrl(meta.get("twitter:image:src"), pageUrl) ??
+    resolveImageUrl(meta.get("image"), pageUrl) ??
+    extractFallbackHtmlImage(html, pageUrl);
 
   // Twitter card sometimes stores price in twitter:label1="Price" / twitter:data1="₹999"
   let twitterPrice: number | null = null;
@@ -665,20 +824,26 @@ export function parseProductMetadata(
     twitterPrice = parsePriceValue(meta.get("twitter:data2"));
   }
 
-  // Price: prefer JSON-LD offer price, then Open Graph / product meta tags
+  // Fallback HTML price/currency when structured meta tags omit them (e.g. Amazon)
+  const fallbackPrice = extractFallbackHtmlPrice(html);
+
+  // Price: prefer JSON-LD offer price, then Open Graph / product meta tags, then HTML fallback
   const price =
     jsonLd.price ??
     parsePriceValue(meta.get("product:price:amount")) ??
+    parsePriceValue(meta.get("product:sale_price:amount")) ??
     parsePriceValue(meta.get("og:price:amount")) ??
     parsePriceValue(meta.get("price")) ??
-    twitterPrice;
+  twitterPrice ??
+    fallbackPrice.price;
 
-  // Currency: prefer JSON-LD currency, then Open Graph / product meta tags
+  // Currency: prefer JSON-LD currency, then Open Graph / product meta tags, then HTML fallback
   const currency =
     jsonLd.currency ??
     parseCurrencyCode(meta.get("product:price:currency")) ??
     parseCurrencyCode(meta.get("og:price:currency")) ??
-    parseCurrencyCode(meta.get("pricecurrency"));
+  parseCurrencyCode(meta.get("pricecurrency")) ??
+    fallbackPrice.currency;
 
   return {
     title,
@@ -749,7 +914,7 @@ export async function fetchLinkPreview(
       if (response.status >= 300 && response.status < 400) {
         const location = response.headers.get("location");
         // Discard body stream cleanly before following redirect
-        await response.body?.cancel().catch(() => {});
+        await response.body?.cancel().catch(() => { });
 
         if (!location || hop === MAX_REDIRECTS) {
           return { ok: false, error: FRIENDLY_FETCH_ERROR, status: 422 };
@@ -775,7 +940,7 @@ export async function fetchLinkPreview(
     }
 
     if (!response || !response.ok) {
-      await response?.body?.cancel().catch(() => {});
+      await response?.body?.cancel().catch(() => { });
       return { ok: false, error: FRIENDLY_FETCH_ERROR, status: 422 };
     }
 
@@ -786,7 +951,7 @@ export async function fetchLinkPreview(
       !contentType.includes("text/html") &&
       !contentType.includes("application/xhtml+xml")
     ) {
-      await response.body?.cancel().catch(() => {});
+      await response.body?.cancel().catch(() => { });
       return { ok: false, error: FRIENDLY_FETCH_ERROR, status: 422 };
     }
 
