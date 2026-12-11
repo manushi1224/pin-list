@@ -1,0 +1,151 @@
+# WishNest — Project Context
+
+> Living context document for the **WishNest** (`wish_waves`) repository. Keep this file up to date after completing meaningful changes.
+
+---
+
+## 1. Overview
+
+**WishNest** is a personal wishlist web application where users can save, organize, prioritize, and share wishes with friends and family.
+
+- **Package name:** `my-wishlist` (`v0.1.0`)
+- **Workspace root:** `d:\Manushi-Delete-Later\wish_waves`
+- **Default currency:** `INR` (`₹`)
+
+---
+
+## 2. Tech Stack
+
+- **Framework:** Next.js `14.2.35` (App Router, TypeScript `5`, React `18`)
+- **Styling:** Tailwind CSS `3.4.1` (class-based dark mode, custom design tokens in `tailwind.config.ts`)
+- **Backend & Auth:** Supabase (`@supabase/supabase-js`, `@supabase/ssr`) — PostgreSQL with RLS, Auth (Google OAuth / Email), and Storage
+- **Forms & Validation:** `react-hook-form`, `@hookform/resolvers`, `zod` (`v4`)
+- **UI & Feedback:** `lucide-react` icons, `sonner` toasts, `next/font/google` (`Anton` display font, `Inter` body font)
+
+### Scripts (`package.json`)
+- `npm run dev` — Start local Next.js dev server
+- `npm run build` — Production build
+- `npm run start` — Start production server
+- `npm run lint` — Run ESLint (`eslint-config-next`)
+
+### Environment Variables (`.env.local`, template in `.env.local.example`)
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+
+---
+
+## 3. Directory Structure
+
+```text
+app/
+├── layout.tsx                  # Root layout: Anton + Inter fonts, dark mode, Sonner Toaster
+├── globals.css                 # Global styles & Tailwind directives
+├── page.tsx                    # Root entry route
+├── login/page.tsx              # Sign-in page
+├── auth/callback/route.ts      # Supabase OAuth / magic-link auth callback handler
+├── api/
+│   └── link-preview/route.ts   # POST endpoint for server-side URL metadata extraction (SSRF-protected)
+└── (app)/                      # Authenticated app shell (Sidebar on desktop, BottomTabBar on mobile)
+    ├── layout.tsx              # Auth check + profile fetch + app shell
+    ├── loading.tsx
+    ├── list/
+    │   ├── page.tsx            # Main wishlist view
+    │   ├── actions.ts          # Server actions: toggleWishStatus, deleteWish
+    │   └── loading.tsx
+    ├── add/
+    │   ├── page.tsx            # Add new wish page
+    │   └── loading.tsx
+    ├── wish/
+    │   ├── actions.ts          # Server actions: createWish, updateWish
+    │   └── [id]/edit/
+    │       ├── page.tsx        # Edit existing wish page
+    │       └── loading.tsx
+    ├── share/page.tsx          # Public wishlist sharing (placeholder — coming soon)
+    └── settings/page.tsx       # Account overview (editing & category management planned)
+
+components/
+├── auth/                       # LoginForm, UserMenu
+├── layout/                     # Header, Sidebar, BottomTabBar
+└── wishes/                     # WishCard, WishForm, WishFormSkeleton, WishListClient,
+                                # WishListSkeleton, PriorityPicker, PhotoUploadField, DeleteWishModal
+
+lib/
+├── supabase/                   # client.ts (browser), server.ts (RSC/Actions), middleware.ts (session/auth guard)
+├── validations/wish.ts         # Zod schema (wishFormSchema), UUID check, DB payload mapper
+├── image-compression.ts        # Client-side photo compression before upload
+├── link-preview.ts             # Server-side HTML/JSON-LD/OG/Twitter metadata fetcher with SSRF protection
+├── storage.ts                  # Supabase Storage helpers (wish-images bucket path extraction)
+└── wishes.ts                   # Wish helpers/constants (priorities, formatting, etc.)
+
+supabase/
+├── schema.sql                  # Tables, enums, indexes, RLS policies, Data API grants, signup trigger
+├── storage.sql                 # Public "wish-images" bucket (5 MB limit) & per-user folder RLS policies
+└── seed.sql                    # Optional seed data
+
+types/
+└── database.ts                 # TypeScript interfaces & unions mirroring supabase/schema.sql
+```
+
+---
+
+## 4. Database & Storage (`supabase/`)
+
+### Enums
+- `wish_priority`: `'need_it_badly' | 'want_so_bad' | 'would_be_nice' | 'just_a_wish' | 'dream_big'`
+- `wish_status`: `'wanted' | 'got'`
+
+### Tables (all have RLS enabled)
+1. **`profiles`** — 1:1 with `auth.users` (`id`, `name`, `avatar_url`, `currency`, `created_at`).
+2. **`categories`** — User-owned wish categories (`id`, `user_id`, `name`, `emoji`, `color`, `created_at`).
+3. **`wishes`** — Wishlist items (`id`, `user_id`, `name`, `description`, `link`, `price`, `currency`, `image_url`, `category_id`, `priority`, `status`, `created_at`).
+4. **`shares`** — Public share links (`id`, `user_id`, `slug`, `hide_prices`, `allow_comments`, `category_ids`, `created_at`). Empty `category_ids` (`{}`) shares all categories.
+5. **`comments`** — Public comments on shared wishes (`id`, `share_id`, `wish_id`, `author_name`, `body`, `created_at`).
+
+### Signup Trigger
+- `public.handle_new_user()` on `auth.users` insert automatically creates the user's `profiles` row (default currency `INR`) and seeds 6 default categories (`Home`, `Electronics`, `Books`, `Clothes and shoes`, `Creativity`, `Food`).
+
+### Storage (`supabase/storage.sql`)
+- Bucket: `wish-images` (public read, `5 MB` max, `image/jpeg`, `image/png`, `image/webp`, `image/gif`).
+- Authenticated users can insert/update/delete only inside their own `<user_id>/` folder.
+- Replacing or deleting a wish photo triggers best-effort cleanup of the old object in `wish-images`.
+
+---
+
+## 5. Authentication & Route Protection
+
+- `middleware.ts` delegates to `updateSession()` in `lib/supabase/middleware.ts`.
+- Uses `supabase.auth.getUser()` on the server (never `getSession()`).
+- **Public routes:** `/login`, `/auth/*`, `/share/<slug>` (note: `/share` itself is protected).
+- Unauthenticated requests to `/api/*` receive `401` JSON; page requests redirect to `/login` (with `?next=`).
+- Authenticated users visiting `/login` redirect to `/list`.
+
+---
+
+## 6. Feature Status
+
+### Implemented
+- Supabase Auth (login, callback, session middleware, protected `(app)` layout)
+- Wishlist display (`/list`) with status toggling (`wanted` / `got`) and deletion (with modal confirmation and Storage cleanup)
+- Add wish (`/add`) and edit wish (`/wish/[id]/edit`) with Zod validation and priority picker
+- Photo upload with client-side compression and Supabase Storage (`wish-images`)
+- Link auto-fill (`POST /api/link-preview`) with SSRF protection, 5s timeout, and JSON-LD / Open Graph / Twitter Card parsing
+- Responsive dark-mode navigation shell (desktop `Sidebar` + mobile `BottomTabBar`)
+
+### Planned / Placeholder
+- Public wishlist sharing (`/share` management UI and `/share/[slug]` public viewer + friend comments)
+- Settings editing (profile editing, currency selection, custom category CRUD on `/settings`)
+
+---
+
+## 7. Design System & Conventions
+
+- **Theme:** Dark mode by default (`#0E0E10` background, `#1C1C1F` cards, `#2A2A30` borders, `#F5C842` primary yellow accent, warm `#C2410C -> #7F1D1D` header gradient).
+- **Typography:** `font-display` (`Anton`, uppercase headings) and `font-sans` (`Inter`, body/UI).
+- **Priority colors:** `need-it-badly` (`#EF4444`), `want-so-bad` (`#F97316`), `would-be-nice` (`#F5C842`), `just-a-wish` (`#38BDF8`), `dream-big` (`#A855F7`).
+- **Server Actions:** Return `{ error: string | null, ... }` objects, validate inputs with Zod, verify auth with `supabase.auth.getUser()`, scope queries with `.eq("user_id", user.id)`, and call `revalidatePath(...)`.
+
+---
+
+## 8. Recent Changes
+
+- **2026-12-11:** Created `context.md` and added `.agents/rules/update-context.md` to keep `context.md` updated after completed prompts.

@@ -12,15 +12,19 @@ import {
   CheckCircle2,
   ChevronDown,
   ExternalLink,
-  ImagePlus,
   Link2,
   Loader2,
   Sparkles,
   Wand2,
-  X,
 } from "lucide-react";
 import { createWish, updateWish } from "@/app/(app)/wish/actions";
+import PhotoUploadField from "@/components/wishes/PhotoUploadField";
 import PriorityPicker from "@/components/wishes/PriorityPicker";
+import { createClient } from "@/lib/supabase/client";
+import {
+  WISH_IMAGES_BUCKET,
+  extractWishImageStoragePath,
+} from "@/lib/storage";
 import { getSafeExternalUrl } from "@/lib/wishes";
 import {
   DEFAULT_WISH_PRIORITY,
@@ -54,12 +58,20 @@ export default function WishForm({
 }: WishFormProps) {
   const router = useRouter();
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [previewFailed, setPreviewFailed] = useState(false);
   const [previewStatus, setPreviewStatus] = useState<PreviewStatus>("idle");
   const [previewMessage, setPreviewMessage] = useState<string | null>(null);
+  const [suggestedLinkImage, setSuggestedLinkImage] = useState<string | null>(
+    null
+  );
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
   // Track active link-preview fetch so newer pastes cancel older requests cleanly
   const abortControllerRef = useRef<AbortController | null>(null);
+
+  // Track photos uploaded during THIS form session (not yet saved to the database).
+  // If the user replaces or removes a freshly uploaded photo before saving, we delete
+  // the unused file immediately so we don't waste Supabase Storage.
+  const sessionUploadedUrlsRef = useRef<Set<string>>(new Set());
 
   const isEdit = mode === "edit";
   const initialCurrency = (
@@ -74,13 +86,13 @@ export default function WishForm({
   )
     ? SUPPORTED_CURRENCIES
     : [
-      {
-        code: initialCurrency,
-        symbol: initialCurrency,
-        label: initialCurrency,
-      },
-      ...SUPPORTED_CURRENCIES,
-    ];
+        {
+          code: initialCurrency,
+          symbol: initialCurrency,
+          label: initialCurrency,
+        },
+        ...SUPPORTED_CURRENCIES,
+      ];
 
   const {
     register,
@@ -111,19 +123,11 @@ export default function WishForm({
   const linkValue = watch("link") ?? "";
   const currencyValue = watch("currency") || "INR";
   const descriptionValue = watch("description") ?? "";
-  const imageUrlValue = watch("image_url") ?? "";
   const nameValue = watch("name") ?? "";
 
   const hasLinkText = linkValue.trim().length > 0;
   const safePreviewUrl = getSafeExternalUrl(linkValue);
-  const safeImagePreviewUrl = getSafeExternalUrl(imageUrlValue);
   const currencySymbol = getCurrencySymbol(currencyValue);
-  const showPhotoPreview = Boolean(safeImagePreviewUrl && !previewFailed);
-
-  // Reset image error state whenever the image URL changes
-  useEffect(() => {
-    setPreviewFailed(false);
-  }, [imageUrlValue]);
 
   // Cancel any in-flight link preview request if the user navigates away
   useEffect(() => {
@@ -133,8 +137,55 @@ export default function WishForm({
   }, []);
 
   /**
-   * Calls /api/link-preview and auto-fills name, description, image, and price
-   * ONLY for fields that are currently empty.
+   * Deletes an unsaved photo that was uploaded during this form session.
+   * Never touches `initialWish.image_url` — the server action cleans that up
+   * only after the database update succeeds.
+   */
+  async function cleanupUnsavedSessionUpload(url: string | null | undefined) {
+    if (!url || !sessionUploadedUrlsRef.current.has(url)) return;
+
+    sessionUploadedUrlsRef.current.delete(url);
+    const storagePath = extractWishImageStoragePath(url);
+    if (!storagePath) return;
+
+    try {
+      const supabase = createClient();
+      await supabase.storage.from(WISH_IMAGES_BUCKET).remove([storagePath]);
+    } catch {
+      // Best-effort cleanup; ignore transient errors
+    }
+  }
+
+  /**
+   * Called after PhotoUploadField finishes uploading a new file to Storage.
+   * Cleans up any previous unsaved session upload that was just replaced.
+   */
+  function handleUploadedNewFile(newPublicUrl: string) {
+    const previousUrl = getValues("image_url").trim();
+    if (previousUrl && previousUrl !== newPublicUrl) {
+      void cleanupUnsavedSessionUpload(previousUrl);
+    }
+    sessionUploadedUrlsRef.current.add(newPublicUrl);
+  }
+
+  /**
+   * Called when the user clicks "Use this image" from the link preview banner.
+   */
+  function handleUseSuggestedImage(suggestedUrl: string) {
+    const previousUrl = getValues("image_url").trim();
+    if (previousUrl && previousUrl !== suggestedUrl) {
+      void cleanupUnsavedSessionUpload(previousUrl);
+    }
+    setValue("image_url", suggestedUrl, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+  }
+
+  /**
+   * Calls /api/link-preview and auto-fills name, description, and price
+   * ONLY for fields that are currently empty. If an image is found, offers
+   * a "Use this image" option in the Photo section.
    */
   async function fetchLinkDetails(targetUrl: string) {
     // Cancel any previous preview request
@@ -185,15 +236,6 @@ export default function WishForm({
         filledFields.push("description");
       }
 
-      if (!getValues("image_url").trim() && data.image) {
-        setValue("image_url", data.image, {
-          shouldDirty: true,
-          shouldValidate: true,
-        });
-        setPreviewFailed(false);
-        filledFields.push("photo");
-      }
-
       if (!getValues("price").trim() && data.price !== null) {
         setValue("price", String(data.price), {
           shouldDirty: true,
@@ -211,10 +253,26 @@ export default function WishForm({
         }
       }
 
-      if (filledFields.length > 0) {
+      // Offer the product image as a one-click "Use this image" option
+      const foundImage = Boolean(data.image);
+      if (data.image) {
+        setSuggestedLinkImage(data.image);
+      }
+
+      if (filledFields.length > 0 && foundImage) {
+        setPreviewStatus("success");
+        setPreviewMessage(
+          `Auto-filled ${filledFields.join(", ")} and found a product photo below.`
+        );
+      } else if (filledFields.length > 0) {
         setPreviewStatus("success");
         setPreviewMessage(
           `Auto-filled ${filledFields.join(", ")} — feel free to edit anything.`
+        );
+      } else if (foundImage) {
+        setPreviewStatus("success");
+        setPreviewMessage(
+          'Found a product photo! Click "Use this image" in the Photo section below.'
         );
       } else {
         setPreviewStatus("success");
@@ -257,6 +315,11 @@ export default function WishForm({
   }
 
   async function onSubmit(values: WishFormValues) {
+    if (isUploadingPhoto) {
+      toast.error("Please wait for your photo to finish uploading.");
+      return;
+    }
+
     setSubmitError(null);
 
     const result =
@@ -270,12 +333,17 @@ export default function WishForm({
       return;
     }
 
+    // The active photo is now persisted in Postgres — clear session tracking
+    sessionUploadedUrlsRef.current.clear();
+
     toast.success(
       isEdit ? "Wish updated successfully!" : "Wish added to your list!"
     );
     router.push("/list");
     router.refresh();
   }
+
+  const formDisabled = isSubmitting || isUploadingPhoto;
 
   return (
     <div className="min-h-[calc(100vh-7rem)] w-full md:min-h-0 md:py-2">
@@ -300,7 +368,7 @@ export default function WishForm({
               </h1>
               <p className="mt-1 text-sm text-orange-100/85">
                 {isEdit
-                  ? "Update the details, price, or priority of your wish."
+                  ? "Update the details, photo, price, or priority of your wish."
                   : "Paste a product link to auto-fill details, or enter them manually."}
               </p>
             </div>
@@ -395,10 +463,11 @@ export default function WishForm({
                   },
                 })}
                 onPaste={handleLinkPaste}
-                className={`w-full rounded-xl border bg-background/80 py-3 pl-10 pr-4 text-sm text-white placeholder:text-zinc-500 transition focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60 ${errors.link
+                className={`w-full rounded-xl border bg-background/80 py-3 pl-10 pr-4 text-sm text-white placeholder:text-zinc-500 transition focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60 ${
+                  errors.link
                     ? "border-red-500/70 focus:border-red-400 focus:ring-red-400"
                     : "border-border focus:border-accent focus:ring-accent"
-                  }`}
+                }`}
               />
             </div>
 
@@ -459,10 +528,11 @@ export default function WishForm({
               placeholder="e.g. Sony WH-1000XM5 Headphones"
               aria-invalid={Boolean(errors.name)}
               {...register("name")}
-              className={`w-full rounded-xl border bg-background/80 px-4 py-3 text-sm text-white placeholder:text-zinc-500 transition focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60 ${errors.name
+              className={`w-full rounded-xl border bg-background/80 px-4 py-3 text-sm text-white placeholder:text-zinc-500 transition focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60 ${
+                errors.name
                   ? "border-red-500/70 focus:border-red-400 focus:ring-red-400"
                   : "border-border focus:border-accent focus:ring-accent"
-                }`}
+              }`}
             />
             {errors.name && (
               <p role="alert" className="text-xs font-medium text-red-400">
@@ -514,10 +584,11 @@ export default function WishForm({
               placeholder="Color, size, edition, or a note for friends..."
               aria-invalid={Boolean(errors.description)}
               {...register("description")}
-              className={`w-full resize-none rounded-xl border bg-background/80 px-4 py-3 text-sm text-white placeholder:text-zinc-500 transition focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60 ${errors.description
+              className={`w-full resize-none rounded-xl border bg-background/80 px-4 py-3 text-sm text-white placeholder:text-zinc-500 transition focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60 ${
+                errors.description
                   ? "border-red-500/70 focus:border-red-400 focus:ring-red-400"
                   : "border-border focus:border-accent focus:ring-accent"
-                }`}
+              }`}
             />
             {errors.description && (
               <p role="alert" className="text-xs font-medium text-red-400">
@@ -553,10 +624,11 @@ export default function WishForm({
                   placeholder="0"
                   aria-invalid={Boolean(errors.price)}
                   {...register("price")}
-                  className={`w-full rounded-xl border bg-background/80 py-3 pl-10 pr-4 text-sm text-white placeholder:text-zinc-500 transition focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60 ${errors.price
+                  className={`w-full rounded-xl border bg-background/80 py-3 pl-10 pr-4 text-sm text-white placeholder:text-zinc-500 transition focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60 ${
+                    errors.price
                       ? "border-red-500/70 focus:border-red-400 focus:ring-red-400"
                       : "border-border focus:border-accent focus:ring-accent"
-                    }`}
+                  }`}
                 />
               </div>
               {errors.price && (
@@ -634,109 +706,66 @@ export default function WishForm({
             </div>
           </div>
 
-            {/* 7. Photo Preview + Editable Image URL */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="wish-image-url"
-                  className="block text-sm font-medium text-zinc-200"
-                >
-                  Photo{" "}
-                  <span className="font-normal text-zinc-500">(optional)</span>
-                </label>
-
-                    {
-                      imageUrlValue.trim() && (
-                        <button
-                          type="button"
-                          disabled={isSubmitting}
-                          onClick={() => {
-                            setValue("image_url", "", {
-                              shouldDirty: true,
-                              shouldValidate: true,
-                            });
-                            setPreviewFailed(false);
-                          }}
-                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-zinc-400 transition hover:bg-zinc-800 hover:text-red-300"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                          <span>Remove photo</span>
-                        </button>
-                      )
-                    }
-            </div>
-
-                <div className="flex flex-col gap-3 rounded-2xl border border-border bg-background/50 p-4 sm:flex-row sm:items-center">
-                  {showPhotoPreview ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={safeImagePreviewUrl!}
-                      alt={nameValue.trim() || "Wish photo preview"}
-                      referrerPolicy="no-referrer"
-                      onError={() => setPreviewFailed(true)}
-                      className="h-20 w-20 shrink-0 rounded-xl bg-zinc-900 object-cover ring-1 ring-border"
-                    />
-                  ) : (
-                      <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-zinc-800/80 text-zinc-400">
-                        <ImagePlus className="h-6 w-6" />
-                      </div>
-              )}
-
-                          <div className="min-w-0 flex-1 space-y-1.5">
-                            <input
-                              id="wish-image-url"
-                              type="url"
-                              inputMode="url"
-                              disabled={isSubmitting}
-                              placeholder="Image URL (auto-filled from link, or paste one)"
-                              aria-invalid={Boolean(errors.image_url)}
-                              {...register("image_url")}
-                              className={`w-full rounded-xl border bg-background/80 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-500 transition focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60 ${errors.image_url
-                                  ? "border-red-500/70 focus:border-red-400 focus:ring-red-400"
-                                  : "border-border focus:border-accent focus:ring-accent"
-                                }`}
-                            />
-                            <p className="text-xs text-zinc-400">
-                              {previewFailed && imageUrlValue.trim()
-                                ? "Couldn't load a preview for this image URL. You can change or remove it."
-                                : "Auto-filled when you paste a product link. Direct photo uploads coming next."}
-                            </p>
-                          </div>
-                      </div>
-
-                      {errors.image_url && (
-                        <p role="alert" className="text-xs font-medium text-red-400">
-                          {errors.image_url.message}
-                        </p>
-                      )}
-                    </div>
+          {/* 7. Photo Upload (drag-and-drop on desktop, gallery/camera on mobile, browser compression) */}
+          <Controller
+            name="image_url"
+            control={control}
+            render={({ field }) => (
+              <PhotoUploadField
+                value={field.value ?? ""}
+                onChange={field.onChange}
+                onUploadedNewFile={handleUploadedNewFile}
+                onRemoveCurrent={(currentUrl) => {
+                  void cleanupUnsavedSessionUpload(currentUrl);
+                }}
+                onUploadingChange={setIsUploadingPhoto}
+                suggestedLinkImage={suggestedLinkImage}
+                onUseSuggestedImage={handleUseSuggestedImage}
+                onDismissSuggestedImage={() => setSuggestedLinkImage(null)}
+                wishName={nameValue}
+                disabled={isSubmitting}
+                error={errors.image_url?.message}
+              />
+            )}
+          />
 
           {/* Action Buttons */}
-                  <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-end">
-                    <Link
-                      href="/list"
-                      className="inline-flex items-center justify-center rounded-xl border border-border bg-background/70 px-5 py-3 text-sm font-semibold text-zinc-300 transition hover:bg-card-hover hover:text-white"
-                    >
-                      Cancel
-                    </Link>
+          <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:items-center sm:justify-end">
+            <Link
+              href="/list"
+              onClick={() => {
+                // Clean up any unsaved photo uploaded during this session if the user cancels
+                sessionUploadedUrlsRef.current.forEach((url) => {
+                  void cleanupUnsavedSessionUpload(url);
+                });
+              }}
+              className="inline-flex items-center justify-center rounded-xl border border-border bg-background/70 px-5 py-3 text-sm font-semibold text-zinc-300 transition hover:bg-card-hover hover:text-white"
+            >
+              Cancel
+            </Link>
 
-                    <button
-                      type="submit"
-                      disabled={isSubmitting}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-6 py-3 text-sm font-semibold text-accent-foreground shadow-sm transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {isSubmitting ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          <span>{isEdit ? "Saving changes..." : "Adding wish..."}</span>
-                        </>
-                      ) : (
-                        <span>{isEdit ? "Save changes" : "Save wish"}</span>
-                      )}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-            );
+            <button
+              type="submit"
+              disabled={formDisabled}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-6 py-3 text-sm font-semibold text-accent-foreground shadow-sm transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>{isEdit ? "Saving changes..." : "Adding wish..."}</span>
+                </>
+              ) : isUploadingPhoto ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>Uploading photo...</span>
+                </>
+              ) : (
+                <span>{isEdit ? "Save changes" : "Save wish"}</span>
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
 }

@@ -2,6 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import {
+  WISH_IMAGES_BUCKET,
+  extractWishImageStoragePath,
+} from "@/lib/storage";
 import type { WishStatus } from "@/types/database";
 
 interface ActionResult {
@@ -42,7 +46,8 @@ export async function toggleWishStatus(
 }
 
 /**
- * Permanently deletes a wish belonging to the current user.
+ * Permanently deletes a wish belonging to the current user, and removes its
+ * uploaded photo from Supabase Storage (if it lives in the "wish-images" bucket).
  */
 export async function deleteWish(wishId: string): Promise<ActionResult> {
   const supabase = createClient();
@@ -56,14 +61,31 @@ export async function deleteWish(wishId: string): Promise<ActionResult> {
     return { error: "Please log in again to delete this wish." };
   }
 
-  const { error } = await supabase
+  // Delete the row and return its image_url in one round-trip
+  const { data: deletedWish, error } = await supabase
     .from("wishes")
     .delete()
     .eq("id", wishId)
-    .eq("user_id", user.id);
+    .eq("user_id", user.id)
+    .select("image_url")
+    .maybeSingle<{ image_url: string | null }>();
 
   if (error) {
     return { error: "Could not delete this wish. Please try again." };
+  }
+
+  // If the deleted wish had a photo uploaded to our Storage bucket, delete it too
+  const oldStoragePath = extractWishImageStoragePath(
+    deletedWish?.image_url,
+    user.id
+  );
+  if (oldStoragePath) {
+    await supabase.storage
+      .from(WISH_IMAGES_BUCKET)
+      .remove([oldStoragePath])
+      .catch(() => {
+        // Best-effort cleanup so a storage error doesn't block deleting the wish
+      });
   }
 
   revalidatePath("/list");

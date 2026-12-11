@@ -3,6 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import {
+  WISH_IMAGES_BUCKET,
+  extractWishImageStoragePath,
+} from "@/lib/storage";
+import {
   isValidUuid,
   toWishDbPayload,
   wishFormSchema,
@@ -61,7 +65,8 @@ export async function createWish(
 
 /**
  * Updates an existing wish belonging to the currently logged-in user.
- * Preserves existing fields like `status`.
+ * Preserves existing fields like `status`, and deletes the old photo from
+ * Supabase Storage if it was replaced or removed.
  */
 export async function updateWish(
   wishId: string,
@@ -89,8 +94,17 @@ export async function updateWish(
     return { error: "Please log in again to update this wish." };
   }
 
+  // 1. Read the current image_url before updating so we know if the photo changed
+  const { data: existingWish } = await supabase
+    .from("wishes")
+    .select("image_url")
+    .eq("id", wishId)
+    .eq("user_id", user.id)
+    .maybeSingle<{ image_url: string | null }>();
+
   const payload = toWishDbPayload(parsed.data);
 
+  // 2. Save the updated wish fields
   const { data, error } = await supabase
     .from("wishes")
     .update(payload)
@@ -105,8 +119,29 @@ export async function updateWish(
 
   if (!data) {
     return {
-      error: "We couldn't find this wish or you don't have permission to edit it.",
+      error:
+        "We couldn't find this wish or you don't have permission to edit it.",
     };
+  }
+
+  // 3. If the old photo was stored in our "wish-images" bucket and was replaced
+  //    or removed, delete the old file to save storage.
+  const previousImageUrl = existingWish?.image_url ?? null;
+  const nextImageUrl = payload.image_url;
+
+  if (previousImageUrl && previousImageUrl !== nextImageUrl) {
+    const oldStoragePath = extractWishImageStoragePath(
+      previousImageUrl,
+      user.id
+    );
+    if (oldStoragePath) {
+      await supabase.storage
+        .from(WISH_IMAGES_BUCKET)
+        .remove([oldStoragePath])
+        .catch(() => {
+          // Best-effort cleanup so a storage error doesn't block saving the wish
+        });
+    }
   }
 
   revalidatePath("/list");
