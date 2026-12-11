@@ -150,3 +150,37 @@ export async function reorderWishes(
   revalidatePath("/list");
   return { error: null };
 }
+
+/**
+ * Deletes a friend's comment left on one of the current user's shared wishes.
+ * Supabase RLS ("Share owners can delete comments on their shares") also enforces ownership.
+ */
+export async function deleteWishComment(
+  commentId: string
+): Promise<ActionResult> {
+  if (!isValidUuid(commentId)) {
+    return { error: "Invalid comment ID." };
+  }
+
+  const supabase = createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return { error: "Please log in again to delete this comment." };
+  }
+
+  const { error } = await supabase
+    .from("comments")
+    .delete()
+    .eq("id", commentId);
+
+  if (error) {
+    return { error: "Could not delete this comment. Please try again." };
+  }
+
+  revalidatePath("/list");
+  return { error: null };
+}

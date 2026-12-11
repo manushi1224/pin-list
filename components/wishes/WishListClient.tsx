@@ -32,23 +32,26 @@ import {
 } from "lucide-react";
 import {
   deleteWish,
+  deleteWishComment,
   reorderWishes,
   toggleWishStatus,
 } from "@/app/(app)/list/actions";
 import DeleteWishModal from "@/components/wishes/DeleteWishModal";
 import SortableWishCard from "@/components/wishes/SortableWishCard";
+import WishCommentsModal from "@/components/wishes/WishCommentsModal";
 import {
   PRIORITY_CONFIG,
   formatTotalBudget,
   type SortOption,
   type WishWithCategory,
 } from "@/lib/wishes";
-import type { Category, WishStatus } from "@/types/database";
+import type { Category, Comment, WishStatus } from "@/types/database";
 
 const UNCATEGORIZED_FILTER_ID = "__uncategorized__";
 
 interface WishListClientProps {
   initialWishes: WishWithCategory[];
+  initialCommentsByWishId?: Record<string, Comment[]>;
   categories: Category[];
   currency: string;
   loadError: string | null;
@@ -56,12 +59,21 @@ interface WishListClientProps {
 
 export default function WishListClient({
   initialWishes,
+  initialCommentsByWishId = {},
   categories,
   currency,
   loadError,
 }: WishListClientProps) {
   // Keep a local copy so status updates, deletes, and drag-reorders feel instant
   const [wishes, setWishes] = useState<WishWithCategory[]>(initialWishes);
+  const [commentsByWishId, setCommentsByWishId] = useState<
+    Record<string, Comment[]>
+  >(initialCommentsByWishId);
+  const [activeCommentWish, setActiveCommentWish] =
+    useState<WishWithCategory | null>(null);
+  const [deletingCommentId, setDeletingCommentId] = useState<string | null>(
+    null
+  );
   const [activeStatus, setActiveStatus] = useState<WishStatus>("wanted");
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -77,6 +89,10 @@ export default function WishListClient({
   useEffect(() => {
     setWishes(initialWishes);
   }, [initialWishes]);
+
+  useEffect(() => {
+    setCommentsByWishId(initialCommentsByWishId);
+  }, [initialCommentsByWishId]);
 
   // If the selected category was deleted in Settings, reset back to "all"
   useEffect(() => {
@@ -303,6 +319,25 @@ export default function WishListClient({
     );
     setWishToDelete(null);
     toast.success(`Deleted "${targetWish.name}".`);
+  }
+
+  async function handleDeleteComment(comment: Comment) {
+    setDeletingCommentId(comment.id);
+    const result = await deleteWishComment(comment.id);
+    setDeletingCommentId(null);
+
+    if (result.error) {
+      toast.error(result.error);
+      return;
+    }
+
+    setCommentsByWishId((prev) => ({
+      ...prev,
+      [comment.wish_id]: (prev[comment.wish_id] ?? []).filter(
+        (c) => c.id !== comment.id
+      ),
+    }));
+    toast.success("Comment deleted.");
   }
 
   function clearFilters() {
@@ -555,10 +590,12 @@ export default function WishListClient({
                 <SortableWishCard
                   key={wish.id}
                   wish={wish}
+                  commentCount={(commentsByWishId[wish.id] ?? []).length}
                   isBusy={busyWishId === wish.id}
                   isDragEnabled={isDragEnabled}
                   onToggleStatus={handleToggleStatus}
                   onRequestDelete={setWishToDelete}
+                  onOpenComments={setActiveCommentWish}
                 />
               ))}
             </section>
@@ -636,6 +673,17 @@ export default function WishListClient({
         isDeleting={isDeleting}
         onCancel={() => setWishToDelete(null)}
         onConfirm={handleConfirmDelete}
+      />
+
+      {/* Friend comments modal for the owner */}
+      <WishCommentsModal
+        wish={activeCommentWish}
+        comments={
+          activeCommentWish ? commentsByWishId[activeCommentWish.id] ?? [] : []
+        }
+        deletingCommentId={deletingCommentId}
+        onClose={() => setActiveCommentWish(null)}
+        onDeleteComment={handleDeleteComment}
       />
     </div>
   );

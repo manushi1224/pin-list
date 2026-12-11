@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Gift,
   GripVertical,
+  MessageSquare,
   MoreVertical,
   Pencil,
   RotateCcw,
@@ -21,9 +22,11 @@ import {
 
 interface WishCardProps {
   wish: WishWithCategory;
+  commentCount?: number;
   isBusy: boolean;
   onToggleStatus: (wish: WishWithCategory) => void;
   onRequestDelete: (wish: WishWithCategory) => void;
+  onOpenComments?: (wish: WishWithCategory) => void;
   /** Optional dnd-kit drag handle attributes + listeners */
   dragHandleProps?: Record<string, unknown>;
   isDragging?: boolean;
@@ -31,9 +34,11 @@ interface WishCardProps {
 
 export default function WishCard({
   wish,
+  commentCount = 0,
   isBusy,
   onToggleStatus,
   onRequestDelete,
+  onOpenComments,
   dragHandleProps,
   isDragging = false,
 }: WishCardProps) {
@@ -245,7 +250,7 @@ export default function WishCard({
           )}
         </div>
 
-        {/* Footer row: Priority badge + optional "Open link" icon button */}
+        {/* Footer row: Priority badge + friend comments pill + optional "Open link" button */}
         <div className="flex items-center justify-between gap-2 pt-1 sm:border-t sm:border-border/60 sm:pt-3">
           <span
             style={{
@@ -261,18 +266,35 @@ export default function WishCard({
             <span className="truncate">{priority.label}</span>
           </span>
 
-          {safeLink && (
-            <a
-              href={safeLink}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Open link"
-              aria-label={`Open link for ${wish.name}`}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border bg-background/70 text-zinc-300 transition-all duration-150 hover:border-accent/60 hover:bg-accent/15 hover:text-accent active:scale-95"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-          )}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {commentCount > 0 && onOpenComments && (
+              <button
+                type="button"
+                onClick={() => onOpenComments(wish)}
+                title={`View ${commentCount} friend ${
+                  commentCount === 1 ? "comment" : "comments"
+                }`}
+                aria-label={`View ${commentCount} comments on ${wish.name}`}
+                className="inline-flex h-8 items-center gap-1 rounded-xl border border-accent/40 bg-accent/10 px-2.5 text-xs font-semibold text-accent transition-all duration-150 hover:bg-accent/20 active:scale-95"
+              >
+                <MessageSquare className="h-3.5 w-3.5" />
+                <span>{commentCount}</span>
+              </button>
+            )}
+
+            {safeLink && (
+              <a
+                href={safeLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Open link"
+                aria-label={`Open link for ${wish.name}`}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border bg-background/70 text-zinc-300 transition-all duration-150 hover:border-accent/60 hover:bg-accent/15 hover:text-accent active:scale-95"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            )}
+          </div>
         </div>
       </div>
     </article>

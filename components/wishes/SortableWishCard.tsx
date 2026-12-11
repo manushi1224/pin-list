@@ -7,10 +7,12 @@ import type { WishWithCategory } from "@/lib/wishes";
 
 interface SortableWishCardProps {
   wish: WishWithCategory;
+  commentCount?: number;
   isBusy: boolean;
   isDragEnabled: boolean;
   onToggleStatus: (wish: WishWithCategory) => void;
   onRequestDelete: (wish: WishWithCategory) => void;
+  onOpenComments?: (wish: WishWithCategory) => void;
 }
 
 /**
@@ -19,10 +21,12 @@ interface SortableWishCardProps {
  */
 export default function SortableWishCard({
   wish,
+  commentCount = 0,
   isBusy,
   isDragEnabled,
   onToggleStatus,
   onRequestDelete,
+  onOpenComments,
 }: SortableWishCardProps) {
   const {
     attributes,
@@ -45,9 +49,11 @@ export default function SortableWishCard({
     <div ref={setNodeRef} style={style} className="h-full">
       <WishCard
         wish={wish}
+        commentCount={commentCount}
         isBusy={isBusy}
         onToggleStatus={onToggleStatus}
         onRequestDelete={onRequestDelete}
+        onOpenComments={onOpenComments}
         dragHandleProps={
           isDragEnabled ? { ...attributes, ...listeners } : undefined
         }

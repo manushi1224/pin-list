@@ -6,7 +6,7 @@ import { NextResponse, type NextRequest } from "next/server";
  * and enforces route protection:
  * - Logged-out users trying to visit private routes are redirected to /login.
  * - Logged-in users visiting /login are redirected to /list.
- * - Public routes (/auth/* and future public shared links /share/<slug>) are allowed.
+ * - Public routes (/auth/*, /w/<slug>, and /api/public/*) are allowed without login.
  */
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -48,11 +48,15 @@ export async function updateSession(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
   const isLoginPage = pathname === "/login";
-  // Note the trailing slash on "/share/":
-  // "/share" (your share settings page) requires login,
-  // while "/share/<slug>" (a friend's public link) is public.
+  // Public routes that anyone can visit without signing in:
+  // - /auth/* (OAuth & email callbacks)
+  // - /w/<slug> (public shared wishlist pages + OpenGraph image)
+  // - /api/public/* (public visitor comment submission)
+  // Note: /share itself is private and requires login.
   const isPublicRoute =
-    pathname.startsWith("/auth") || pathname.startsWith("/share/");
+    pathname.startsWith("/auth") ||
+    pathname.startsWith("/w/") ||
+    pathname.startsWith("/api/public/");
 
   // Helper to copy any refreshed session cookies onto a redirect response
   const redirectWithCookies = (targetUrl: URL) => {

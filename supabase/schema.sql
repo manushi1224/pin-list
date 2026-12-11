@@ -76,8 +76,8 @@ create table public.comments (
   id uuid primary key default gen_random_uuid(),
   share_id uuid not null references public.shares(id) on delete cascade,
   wish_id uuid not null references public.wishes(id) on delete cascade,
-  author_name text not null,
-  body text not null,
+  author_name text not null check (char_length(trim(author_name)) between 1 and 60),
+  body text not null check (char_length(trim(body)) between 1 and 500),
   created_at timestamptz not null default now()
 );
 
@@ -113,6 +113,7 @@ grant select, insert, update, delete on table public.wishes to authenticated;
 grant select, insert, update, delete on table public.shares to authenticated;
 grant select, insert, delete on table public.comments to authenticated;
 
+grant select on table public.profiles to anon;
 grant select on table public.categories to anon;
 grant select on table public.wishes to anon;
 grant select on table public.shares to anon;
@@ -136,6 +137,18 @@ create policy "Users can update their own profile"
 create policy "Users can delete their own profile"
   on public.profiles for delete
   using (auth.uid() = id);
+
+-- Public visitors can view the owner's name/avatar when they have an active share
+create policy "Public can view profiles of users with an active share"
+  on public.profiles for select
+  to anon, authenticated
+  using (
+    exists (
+      select 1
+      from public.shares s
+      where s.user_id = profiles.id
+    )
+  );
 
 -- ---- CATEGORIES POLICIES ----
 -- Owners have full access to their own categories

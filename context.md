@@ -31,6 +31,7 @@
 ### Environment Variables (`.env.local`, template in `.env.local.example`)
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `NEXT_PUBLIC_SITE_URL` *(optional — used for absolute OpenGraph preview URLs; falls back to `VERCEL_URL` or `http://localhost:3000`)*
 
 ---
 
@@ -44,13 +45,20 @@ app/
 ├── login/page.tsx              # Sign-in page
 ├── auth/callback/route.ts      # Supabase OAuth / magic-link auth callback handler
 ├── api/
-│   └── link-preview/route.ts   # POST endpoint for server-side URL metadata extraction (SSRF-protected)
+│   ├── link-preview/route.ts   # POST endpoint for server-side URL metadata extraction (SSRF-protected)
+│   └── public/
+│       └── comments/route.ts   # Public POST endpoint for visitor comments (IP rate limit + Zod + honeypot)
+├── w/[slug]/                   # Public shared wishlist viewer (no login required)
+│   ├── page.tsx                # Server Component + OpenGraph/Twitter generateMetadata
+│   ├── opengraph-image.tsx     # Dynamic 1200x630 OpenGraph preview card for WhatsApp/social sharing
+│   ├── loading.tsx             # Public wishlist loading skeleton
+│   └── not-found.tsx           # Friendly 404 for invalid or disabled share links
 └── (app)/                      # Authenticated app shell (Sidebar on desktop, BottomTabBar on mobile)
     ├── layout.tsx              # Auth check + profile fetch + app shell
     ├── loading.tsx
     ├── list/
-    │   ├── page.tsx            # Main wishlist view (custom category chips + drag-to-reorder)
-    │   ├── actions.ts          # Server actions: toggleWishStatus, deleteWish, reorderWishes
+    │   ├── page.tsx            # Main wishlist view (custom category chips, drag-to-reorder, friend comments)
+    │   ├── actions.ts          # Server actions: toggleWishStatus, deleteWish, reorderWishes, deleteWishComment
     │   └── loading.tsx
     ├── add/
     │   ├── page.tsx            # Add new wish page
@@ -60,7 +68,10 @@ app/
     │   └── [id]/edit/
     │       ├── page.tsx        # Edit existing wish page
     │       └── loading.tsx
-    ├── share/page.tsx          # Public wishlist sharing (placeholder — coming soon)
+    ├── share/
+    │   ├── page.tsx            # Share settings page (category chips with counts, privacy toggles, link controls)
+    │   ├── actions.ts          # Server actions: saveShareSettings, regenerateShareLink, disableShareLink
+    │   └── loading.tsx
     └── settings/
         ├── page.tsx            # Settings page (profile, avatar, currency, custom categories, logout)
         ├── actions.ts          # Server actions: updateProfileSettings, create/update/deleteCategory
@@ -70,16 +81,20 @@ components/
 ├── auth/                       # LoginForm, UserMenu
 ├── layout/                     # Header, Sidebar, BottomTabBar, KeyboardShortcuts
 ├── settings/                   # SettingsClient
+├── share/                      # ShareClient, PublicWishlistClient
 └── wishes/                     # WishCard, SortableWishCard, WishForm, WishFormSkeleton, WishListClient,
-                                # WishListSkeleton, PriorityPicker, PhotoUploadField, DeleteWishModal
+                                # WishListSkeleton, PriorityPicker, PhotoUploadField, DeleteWishModal, WishCommentsModal
 
 lib/
 ├── supabase/                   # client.ts (browser), server.ts (RSC/Actions), middleware.ts (session/auth guard)
 ├── validations/
 │   ├── wish.ts                 # Zod schema (wishFormSchema), UUID check, DB payload mapper
-│   └── settings.ts             # Zod schemas & presets for profile, currency, and custom categories
+│   ├── settings.ts             # Zod schemas & presets for profile, currency, and custom categories
+│   └── share.ts                # Zod schemas for share settings & public comments, random slug generator
 ├── image-compression.ts        # Client-side photo compression before upload
 ├── link-preview.ts             # Server-side HTML/JSON-LD/OG/Twitter metadata fetcher with SSRF protection
+├── public-share.ts             # Server-side loader for /w/[slug] (enforces hide_prices on the server)
+├── rate-limit.ts               # Zero-cost in-memory per-IP sliding-window rate limiter for comments
 ├── storage.ts                  # Supabase Storage helpers (wish-images bucket path extraction)
 └── wishes.ts                   # Wish helpers/constants (priorities, formatting, etc.)
 
@@ -87,7 +102,8 @@ supabase/
 ├── schema.sql                  # Tables, enums, indexes, RLS policies, Data API grants, signup trigger
 ├── storage.sql                 # Public "wish-images" bucket (5 MB limit) & per-user folder RLS policies
 ├── migrations/
-│   └── 20261211_add_wish_position.sql # Adds position column + backfill + composite index on wishes
+│   ├── 20261211_add_wish_position.sql    # Adds position column + backfill + composite index on wishes
+│   └── 20261211_public_share_access.sql  # Grants public profile read for active shares + comment length checks
 └── seed.sql                    # Optional seed data
 
 types/
@@ -123,7 +139,7 @@ types/
 
 - `middleware.ts` delegates to `updateSession()` in `lib/supabase/middleware.ts`.
 - Uses `supabase.auth.getUser()` on the server (never `getSession()`).
-- **Public routes:** `/login`, `/auth/*`, `/share/<slug>` (note: `/share` itself is protected).
+- **Public routes:** `/login`, `/auth/*`, `/w/<slug>` (including `/w/<slug>/opengraph-image`), `/api/public/*` (note: `/share` itself is protected).
 - Unauthenticated requests to `/api/*` receive `401` JSON; page requests redirect to `/login` (with `?next=`).
 - Authenticated users visiting `/login` redirect to `/list`.
 
@@ -139,10 +155,12 @@ types/
 - Link auto-fill (`POST /api/link-preview`) with SSRF protection, 5s timeout, and JSON-LD / Open Graph / Twitter Card parsing
 - Settings page (`/settings`) with profile name/avatar upload & editing, default currency selector (`INR`, `USD`, `EUR`, `GBP`), custom category CRUD (emoji + color picker, reassigning deleted category wishes to Uncategorized), and logout
 - Sonner toast notifications, desktop `"N"` keyboard shortcut to add a wish, and smooth hover/press micro-animations
+- Public wishlist sharing (`/share` management UI with category chips & counts, hide-prices/allow-comments toggles, copy/WhatsApp/mailto sharing, regenerate/disable link)
+- Public read-only wishlist viewer (`/w/[slug]`) with owner header, server-enforced `hide_prices`, dynamic OpenGraph preview image (`/w/[slug]/opengraph-image`), and rate-limited visitor comments (`POST /api/public/comments`) visible & deletable in the owner's `/list`
 - Responsive dark-mode navigation shell (desktop `Sidebar` + mobile `BottomTabBar`)
 
 ### Planned / Placeholder
-- Public wishlist sharing (`/share` management UI and `/share/[slug]` public viewer + friend comments)
+- PWA manifest, icons, and offline/installable setup (next phase)
 
 ---
 
@@ -159,3 +177,4 @@ types/
 
 - **2026-12-11:** Created `context.md` and added `.agents/rules/update-context.md` to keep `context.md` updated after completed prompts.
 - **2026-12-11:** Completed Phase 8 — added full `/settings` (profile/avatar editor, INR/USD/EUR/GBP default currency selector, custom category CRUD with emoji/color pickers and Uncategorized reassignment, logout), custom category filter chips + `@dnd-kit` drag-to-reorder (`wishes.position` migration), Sonner toasts, desktop `N` shortcut, and hover/press animations.
+- **2026-12-11:** Completed Phase 9 — built `/share` (selectable category chips with product counts, Hide prices / Allow commenting toggles, short-slug generation, Copy / WhatsApp / mailto sharing, regenerate & disable link), public `/w/[slug]` viewer with dynamic OpenGraph image for WhatsApp previews, rate-limited visitor comments (`POST /api/public/comments`), owner comment viewing/deletion on `/list`, and public profile RLS migration (`20261211_public_share_access.sql`).

@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import Header from "@/components/layout/Header";
 import WishListClient from "@/components/wishes/WishListClient";
 import type { WishWithCategory } from "@/lib/wishes";
-import type { Category, Profile, Wish } from "@/types/database";
+import type { Category, Comment, Profile, Wish } from "@/types/database";
 
 export default async function MyListPage() {
   const supabase = createClient();
@@ -16,30 +16,41 @@ export default async function MyListPage() {
     redirect("/login");
   }
 
-  // Fetch profile, categories, and wishes in parallel on the server
-  const [profileResult, categoriesResult, wishesResultWithPosition] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select("id, name, avatar_url, currency, created_at")
-        .eq("id", user.id)
-        .maybeSingle<Profile>(),
-      supabase
-        .from("categories")
-        .select("id, user_id, name, emoji, color, created_at")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: true })
-        .returns<Category[]>(),
-      supabase
-        .from("wishes")
-        .select(
-          "id, user_id, name, description, link, price, currency, image_url, category_id, priority, status, position, created_at"
-        )
-        .eq("user_id", user.id)
-        .order("position", { ascending: true })
-        .order("created_at", { ascending: false })
-        .returns<Wish[]>(),
-    ]);
+  // Fetch profile, categories, wishes, and friend comments (on the owner's shares) in parallel
+  const [
+    profileResult,
+    categoriesResult,
+    wishesResultWithPosition,
+    commentsResult,
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, name, avatar_url, currency, created_at")
+      .eq("id", user.id)
+      .maybeSingle<Profile>(),
+    supabase
+      .from("categories")
+      .select("id, user_id, name, emoji, color, created_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: true })
+      .returns<Category[]>(),
+    supabase
+      .from("wishes")
+      .select(
+        "id, user_id, name, description, link, price, currency, image_url, category_id, priority, status, position, created_at"
+      )
+      .eq("user_id", user.id)
+      .order("position", { ascending: true })
+      .order("created_at", { ascending: false })
+      .returns<Wish[]>(),
+    supabase
+      .from("comments")
+      .select(
+        "id, share_id, wish_id, author_name, body, created_at, shares!inner(user_id)"
+      )
+      .eq("shares.user_id", user.id)
+      .order("created_at", { ascending: false }),
+  ]);
 
   // Graceful fallback if the user hasn't run the "position" migration SQL yet
   let rawWishes: Wish[] = wishesResultWithPosition.data ?? [];
@@ -83,6 +94,23 @@ export default async function MyListPage() {
     category: wish.category_id ? categoryMap.get(wish.category_id) ?? null : null,
   }));
 
+  // Group friend comments by wish_id so each card can show its comment count & modal
+  const commentsByWishId: Record<string, Comment[]> = {};
+  for (const row of commentsResult.data ?? []) {
+    const comment: Comment = {
+      id: row.id,
+      share_id: row.share_id,
+      wish_id: row.wish_id,
+      author_name: row.author_name,
+      body: row.body,
+      created_at: row.created_at,
+    };
+    if (!commentsByWishId[comment.wish_id]) {
+      commentsByWishId[comment.wish_id] = [];
+    }
+    commentsByWishId[comment.wish_id].push(comment);
+  }
+
   const displayName =
     profile?.name ||
     (user.user_metadata?.full_name as string | undefined) ||
@@ -110,6 +138,7 @@ export default async function MyListPage() {
       {/* Interactive wishlist with filters, search, sort, budget summary, and card grid */}
       <WishListClient
         initialWishes={wishes}
+        initialCommentsByWishId={commentsByWishId}
         categories={categories}
         currency={currency}
         loadError={loadError}
