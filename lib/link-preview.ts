@@ -26,11 +26,16 @@ export const FRIENDLY_FETCH_ERROR =
 
 // Safety limits
 const FETCH_TIMEOUT_MS = 10000; // 10-second total budget (handles redirect chains + slower stores)
+const MICROLINK_TIMEOUT_MS = 15000; // 15-second budget for Microlink Pro fallback
+const MICROLINK_ENDPOINT = "https://pro.microlink.io";
 const MAX_RESPONSE_BYTES = 3 * 1024 * 1024; // Read up to 3 MB of HTML (stores like Flipkart place JSON-LD near ~1.8 MB)
 const MAX_REDIRECTS = 6; // Short links (amzn.in, dl.flipkart.com, bit.ly) can hop 3-5 times
 const MAX_TITLE_LENGTH = 120;
 const MAX_DESCRIPTION_LENGTH = 500;
 const MAX_IMAGE_URL_LENGTH = 2048;
+
+// Upstream HTTP statuses that commonly indicate cloud-IP / WAF blocking
+const BLOCKED_HTTP_STATUSES = new Set([403, 429, 503, 529]);
 
 // Hostnames that should never be fetched from the server
 const BLOCKED_HOSTNAMES = new Set([
@@ -52,7 +57,9 @@ const BOT_BLOCK_TITLE_PATTERNS = [
   /^robot check/i,
   /^robot or human/i,
   /^are you a robot/i,
+  /^are you human/i,
   /^verify you are human/i,
+  /^human verification/i,
   /^security check/i,
   /^captcha/i,
   /^continue shopping$/i,
@@ -60,10 +67,65 @@ const BOT_BLOCK_TITLE_PATTERNS = [
   /^something went wrong/i,
   /^pardon our interruption/i,
   /^403 forbidden/i,
+  /^forbidden$/i,
+  /^429 too many requests/i,
+  /^too many requests/i,
   /^503 service unavailable/i,
+  /^service unavailable/i,
+  /^temporarily unavailable/i,
+  /^request blocked/i,
+  /^blocked$/i,
+  /^one more step/i,
+  /^checking your browser/i,
+  /^ddos-guard/i,
+  /^please wait\.{0,3}$/i,
+  /^bot or not/i,
+  /^click to verify/i,
+  /^error\s*\d{3}\b/i,
   /^page not found/i,
   /^amazon\.[a-z.]+$/i,
   /^flipkart\.com$/i,
+];
+
+// Image URL patterns belonging to CAPTCHA or anti-bot challenge pages
+const BOT_BLOCK_IMAGE_PATTERNS = [
+  /captcha-delivery\.com/i,
+  /opfcaptcha/i,
+  /px-captcha/i,
+  /\/errors\/validatecaptcha/i,
+  /\/cdn-cgi\/challenge-platform/i,
+  /challenges\.cloudflare\.com/i,
+  /hcaptcha\.com/i,
+  /(?:google|gstatic)\.com\/recaptcha/i,
+  /(?:^|\/)captcha(?:\/|[._-]|$)/i,
+  /(?:^|\/)(?:access-denied|robot-check|bot-block|human-verification)(?:\/|[._-]|$)/i,
+];
+
+// Descriptions commonly served on CAPTCHA / anti-bot walls
+const BOT_BLOCK_DESCRIPTION_PATTERNS = [
+  /enter the characters you see below/i,
+  /sorry,\s*we just need to make sure you(?:'|’)?re not a robot/i,
+  /enable javascript and cookies to continue/i,
+  /please verify you are a human/i,
+  /checking if the site connection is secure/i,
+  /access to this page has been denied/i,
+  /pardon our interruption/i,
+  /we(?:'|’)?ve detected unusual activity/i,
+];
+
+// Unmistakable HTML signatures of CAPTCHA / anti-bot interstitial pages
+const BOT_CHALLENGE_HTML_PATTERNS = [
+  /\/errors\/validateCaptcha/i,
+  /opfcaptcha/i,
+  /enter the characters you see below/i,
+  /sorry,\s*we just need to make sure you(?:'|’)?re not a robot/i,
+  /id\s*=\s*["']challenge-form["']/i,
+  /id\s*=\s*["']cf-challenge-running["']/i,
+  /checking if the site connection is secure/i,
+  /enable javascript and cookies to continue/i,
+  /geo\.captcha-delivery\.com/i,
+  /id\s*=\s*["']px-captcha["']/i,
+  /press\s*(?:&amp;|&)\s*hold to confirm you are a human/i,
 ];
 
 /**
@@ -906,7 +968,7 @@ export function parseProductMetadata(
     parsePriceValue(meta.get("product:sale_price:amount")) ??
     parsePriceValue(meta.get("og:price:amount")) ??
     parsePriceValue(meta.get("price")) ??
-  twitterPrice ??
+    twitterPrice ??
     fallbackPrice.price;
 
   // Currency: prefer JSON-LD currency, then Open Graph / product meta tags, HTML fallback, or regional domain
@@ -928,138 +990,567 @@ export function parseProductMetadata(
 }
 
 /**
- * Checks if the extracted metadata looks like an anti-bot or error page rather than a real product.
+ * Returns true if the title is missing or matches known CAPTCHA / anti-bot / error page titles.
  */
-function looksLikeBotWall(data: LinkPreviewData): boolean {
-  const hasRichProductData = Boolean(
-    data.image || data.price !== null || data.description
-  );
-  if (hasRichProductData) return false;
-  if (!data.title) return true;
-
-  return BOT_BLOCK_TITLE_PATTERNS.some((pattern) => pattern.test(data.title!));
-}
+function isBlockedTitle(title: string | null): boolean {
+      if (!title) return true;
+      const trimmed = title.trim();
+      if (!trimmed) return true;
+      return BOT_BLOCK_TITLE_PATTERNS.some((pattern) => pattern.test(trimmed));
+    }
 
 /**
- * Safely fetches a remote product page server-side and extracts its metadata.
- * Enforces SSRF protection, manual redirect validation, a 5s timeout, and a byte limit.
+ * Returns true if an image URL looks like a CAPTCHA or anti-bot challenge asset.
  */
-export async function fetchLinkPreview(
-  rawUrl: string
-): Promise<LinkPreviewResult> {
-  const deadlineMs = Date.now() + FETCH_TIMEOUT_MS;
+function isBlockedImage(imageUrl: string | null): boolean {
+      if (!imageUrl) return false;
+      return BOT_BLOCK_IMAGE_PATTERNS.some((pattern) => pattern.test(imageUrl));
+    }
 
-  let currentUrl = await validatePublicUrl(rawUrl, deadlineMs);
-  if (!currentUrl) {
-    return {
-      ok: false,
-      error: FRIENDLY_FETCH_ERROR,
-      status: 400,
-    };
+/**
+ * Returns true if a description looks like an anti-bot or CAPTCHA prompt.
+ */
+function isBlockedDescription(description: string | null): boolean {
+      if (!description) return false;
+      return BOT_BLOCK_DESCRIPTION_PATTERNS.some((pattern) =>
+        pattern.test(description)
+      );
+    }
+
+  /**
+   * Detects unmistakable CAPTCHA / anti-bot interstitial HTML bodies.
+   */
+  function isBotChallengeHtml(html: string): boolean {
+    if (BOT_CHALLENGE_HTML_PATTERNS.some((pattern) => pattern.test(html))) {
+      return true;
+    }
+    // Small Imperva/Incapsula JS challenge shells
+    if (html.length < 20000 && /_Incapsula_Resource/i.test(html)) {
+      return true;
+    }
+    return false;
   }
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(
-    () => controller.abort(),
-    Math.max(100, deadlineMs - Date.now())
-  );
+  /**
+   * Strips block-page titles, descriptions, and images so they are never treated as valid product data.
+   */
+    function sanitizePreviewData(data: LinkPreviewData): LinkPreviewData {
+      const titleBlocked = data.title !== null && isBlockedTitle(data.title);
+      const title = titleBlocked ? null : data.title;
+      const description =
+        titleBlocked || isBlockedDescription(data.description)
+          ? null
+          : data.description;
+      const image = isBlockedImage(data.image) ? null : data.image;
 
-  try {
-    let response: Response | null = null;
-
-    // Follow up to MAX_REDIRECTS manually so every redirect target is SSRF-checked
-    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-      response = await fetch(currentUrl.toString(), {
-        method: "GET",
-        redirect: "manual",
-        cache: "no-store",
-        signal: controller.signal,
-        headers: {
-          "User-Agent":
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-          Accept:
-            "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
-          "Accept-Language": "en-IN,en-US;q=0.9,en;q=0.8",
-          "Sec-Fetch-Dest": "document",
-          "Sec-Fetch-Mode": "navigate",
-          "Sec-Fetch-Site": "none",
-          "Sec-Fetch-User": "?1",
-          "Upgrade-Insecure-Requests": "1",
-          "Cache-Control": "no-cache",
-        },
-      });
-
-      // Check for 3xx redirects
-      if (response.status >= 300 && response.status < 400) {
-        const location = response.headers.get("location");
-        // Discard body stream cleanly before following redirect
-        await response.body?.cancel().catch(() => { });
-
-        if (!location || hop === MAX_REDIRECTS) {
-          return { ok: false, error: FRIENDLY_FETCH_ERROR, status: 422 };
-        }
-
-        let nextRawUrl: string;
-        try {
-          nextRawUrl = new URL(location, currentUrl).toString();
-        } catch {
-          return { ok: false, error: FRIENDLY_FETCH_ERROR, status: 422 };
-        }
-
-        const validatedNext = await validatePublicUrl(nextRawUrl, deadlineMs);
-        if (!validatedNext) {
-          return { ok: false, error: FRIENDLY_FETCH_ERROR, status: 400 };
-        }
-
-        currentUrl = validatedNext;
-        continue;
+        return {
+          title,
+          description,
+          image,
+          price: data.price,
+          currency: data.currency,
+        };
       }
 
-      break;
-    }
+      /**
+       * Merges fallback metadata with any valid fields already extracted by the primary fetcher.
+       */
+      function mergePreviewData(
+        primary: LinkPreviewData | null,
+        fallback: LinkPreviewData
+      ): LinkPreviewData {
+        if (!primary) return fallback;
 
-    if (!response || !response.ok) {
-      await response?.body?.cancel().catch(() => { });
-      return { ok: false, error: FRIENDLY_FETCH_ERROR, status: 422 };
-    }
+        const price = primary.price ?? fallback.price;
+        const currency =
+          primary.price !== null
+            ? primary.currency ?? fallback.currency
+            : fallback.price !== null
+              ? fallback.currency ?? primary.currency
+              : primary.currency ?? fallback.currency;
 
-    // Only parse HTML responses (ignore PDFs, images, ZIPs, JSON APIs, etc.)
-    const contentType = (response.headers.get("content-type") ?? "").toLowerCase();
-    if (
-      contentType &&
-      !contentType.includes("text/html") &&
-      !contentType.includes("application/xhtml+xml")
-    ) {
-      await response.body?.cancel().catch(() => { });
-      return { ok: false, error: FRIENDLY_FETCH_ERROR, status: 422 };
-    }
+        return {
+          title: primary.title ?? fallback.title,
+          description: primary.description ?? fallback.description,
+          image: primary.image ?? fallback.image,
+          price,
+          currency,
+        };
+      }
 
-    // Read only up to MAX_RESPONSE_BYTES of HTML
-    const html = await readResponseUpToLimit(response, MAX_RESPONSE_BYTES);
-    if (!html.trim()) {
-      return { ok: false, error: FRIENDLY_FETCH_ERROR, status: 422 };
-    }
+      /**
+       * Formats a URL for server logs without query strings, fragments, or credentials.
+       */
+      function sanitizeUrlForLog(target: string | URL): string {
+        try {
+          const parsed = typeof target === "string" ? new URL(target) : target;
+          return `${parsed.origin}${parsed.pathname}`;
+        } catch {
+          return String(target).split(/[?#]/)[0].slice(0, 200);
+        }
+      }
 
-    const data = parseProductMetadata(html, currentUrl.toString());
+      interface MicrolinkAsset {
+        url?: string | null;
+      }
 
-    // If the site served a captcha / bot-check page or nothing useful, fail gracefully
-    if (looksLikeBotWall(data)) {
-      return { ok: false, error: FRIENDLY_FETCH_ERROR, status: 422 };
-    }
+      interface MicrolinkApiResponse {
+        status?: string;
+        statusCode?: number;
+        code?: string;
+        message?: string;
+        data?: {
+          title?: string | null;
+          description?: string | null;
+          url?: string | null;
+          image?: MicrolinkAsset | string | null;
+        } | null;
+      }
 
-    return {
-      ok: true,
-      data,
-      status: 200,
-    };
-  } catch {
-    // Handles timeouts (AbortError), network failures, TLS errors, etc.
-    return {
-      ok: false,
-      error: FRIENDLY_FETCH_ERROR,
-      status: 422,
-    };
-  } finally {
-    clearTimeout(timeoutId);
-  }
-}
+      function extractMicrolinkImageUrl(
+        imageField: unknown,
+        baseUrl: string
+      ): string | null {
+        if (!imageField) return null;
+        if (typeof imageField === "string") {
+          return resolveImageUrl(imageField, baseUrl);
+        }
+        if (typeof imageField === "object") {
+          const record = imageField as Record<string, unknown>;
+          return resolveImageUrl(record.url, baseUrl);
+        }
+        return null;
+      }
+
+      type MicrolinkResult =
+        | { ok: true; data: LinkPreviewData }
+        | { ok: false; reason: string };
+
+      /**
+       * Fallback metadata fetcher using Microlink Pro (server-side only).
+       * Must ONLY be called with URLs that have already passed validatePublicUrl SSRF checks.
+       */
+      async function fetchFromMicrolink(targetUrl: string): Promise<MicrolinkResult> {
+        const apiKey = process.env.MICROLINK_API_KEY?.trim();
+        if (!apiKey) {
+          return { ok: false, reason: "missing_api_key" };
+        }
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), MICROLINK_TIMEOUT_MS);
+
+        try {
+          const endpoint = `${MICROLINK_ENDPOINT}?url=${encodeURIComponent(targetUrl)}`;
+          const response = await fetch(endpoint, {
+            method: "GET",
+            cache: "no-store",
+            signal: controller.signal,
+            headers: {
+              "x-api-key": apiKey,
+              Accept: "application/json",
+            },
+          });
+
+          const payload = (await response
+            .json()
+            .catch(() => null)) as MicrolinkApiResponse | null;
+
+          if (!response.ok) {
+            const code = payload?.code?.toUpperCase();
+            if (response.status === 429 || code === "ERATE" || code === "ECONCURRENCY") {
+              return { ok: false, reason: "microlink_quota_exceeded" };
+            }
+            if (
+              response.status === 401 ||
+              response.status === 403 ||
+              code === "EAUTH" ||
+              code === "EPRO"
+            ) {
+              return { ok: false, reason: "microlink_auth_error" };
+            }
+            return { ok: false, reason: `microlink_http_${response.status}` };
+          }
+
+          if (!payload || payload.status !== "success" || !payload.data) {
+            const code = payload?.code?.toUpperCase();
+            if (code === "ERATE" || code === "ECONCURRENCY") {
+              return { ok: false, reason: "microlink_quota_exceeded" };
+            }
+            if (code === "EAUTH" || code === "EPRO") {
+              return { ok: false, reason: "microlink_auth_error" };
+            }
+            return {
+              ok: false,
+              reason: code
+                ? `microlink_${code.toLowerCase()}`
+                : `microlink_status_${payload?.status ?? "invalid"}`,
+            };
+          }
+
+          // Reject if the target site returned an HTTP error or block status to Microlink
+          if (
+            typeof payload.statusCode === "number" &&
+            (BLOCKED_HTTP_STATUSES.has(payload.statusCode) || payload.statusCode >= 400)
+          ) {
+            return {
+              ok: false,
+              reason: `microlink_target_status_${payload.statusCode}`,
+            };
+          }
+
+          const baseUrl =
+            typeof payload.data.url === "string" && payload.data.url.trim()
+              ? payload.data.url.trim()
+              : targetUrl;
+
+          const rawTitle = cleanText(payload.data.title, MAX_TITLE_LENGTH);
+          const rawDescription = cleanText(
+            payload.data.description,
+            MAX_DESCRIPTION_LENGTH
+          );
+          const rawImage = extractMicrolinkImageUrl(payload.data.image, baseUrl);
+
+          if (
+            (rawTitle !== null && isBlockedTitle(rawTitle)) ||
+            isBlockedDescription(rawDescription)
+          ) {
+            return { ok: false, reason: "microlink_bot_block_page" };
+          }
+
+          const sanitized = sanitizePreviewData({
+            title: rawTitle,
+            description: rawDescription,
+            image: rawImage,
+            price: null,
+            currency: null,
+          });
+
+          return { ok: true, data: sanitized };
+        } catch (error) {
+          if (
+            controller.signal.aborted ||
+            (error instanceof Error && error.name === "AbortError")
+          ) {
+            return { ok: false, reason: "microlink_timeout" };
+          }
+          return { ok: false, reason: "microlink_network_error" };
+        } finally {
+          clearTimeout(timeoutId);
+        }
+      }
+
+      type PrimaryFetchOutcome =
+        | { kind: "success"; data: LinkPreviewData; finalUrl: URL }
+        | { kind: "rejected"; reason: string }
+        | { kind: "hard_failure"; reason: string; finalUrl: URL }
+        | {
+          kind: "fallback_eligible";
+          reason: string;
+          finalUrl: URL;
+          partialData: LinkPreviewData | null;
+        };
+
+      /**
+       * Primary direct server-side fetcher with manual SSRF-checked redirects,
+       * a 10s timeout, and a 3 MB HTML read cap.
+       */
+      async function fetchPrimaryLinkPreview(
+        initialUrl: URL,
+        deadlineMs: number
+      ): Promise<PrimaryFetchOutcome> {
+        let currentUrl = initialUrl;
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(
+          () => controller.abort(),
+          Math.max(100, deadlineMs - Date.now())
+        );
+
+        try {
+          let response: Response | null = null;
+
+          // Follow up to MAX_REDIRECTS manually so every redirect target is SSRF-checked
+          for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+            response = await fetch(currentUrl.toString(), {
+              method: "GET",
+              redirect: "manual",
+              cache: "no-store",
+              signal: controller.signal,
+              headers: {
+                "User-Agent":
+                  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                Accept:
+                  "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+                "Accept-Language": "en-IN,en-US;q=0.9,en;q=0.8",
+                "Sec-Fetch-Dest": "document",
+                "Sec-Fetch-Mode": "navigate",
+                "Sec-Fetch-Site": "none",
+                "Sec-Fetch-User": "?1",
+                "Upgrade-Insecure-Requests": "1",
+                "Cache-Control": "no-cache",
+              },
+            });
+
+            // Check for 3xx redirects
+            if (response.status >= 300 && response.status < 400) {
+              const location = response.headers.get("location");
+              // Discard body stream cleanly before following redirect
+              await response.body?.cancel().catch(() => { });
+
+              if (!location || hop === MAX_REDIRECTS) {
+                return {
+                  kind: "hard_failure",
+                  reason: !location ? "redirect_missing_location" : "too_many_redirects",
+                  finalUrl: currentUrl,
+                };
+              }
+
+              let nextRawUrl: string;
+              try {
+                nextRawUrl = new URL(location, currentUrl).toString();
+              } catch {
+                return {
+                  kind: "hard_failure",
+                  reason: "redirect_invalid_url",
+                  finalUrl: currentUrl,
+                };
+              }
+
+              const validatedNext = await validatePublicUrl(nextRawUrl, deadlineMs);
+              if (!validatedNext) {
+                return { kind: "rejected", reason: "redirect_ssrf_blocked" };
+              }
+
+              currentUrl = validatedNext;
+              continue;
+            }
+
+            break;
+          }
+
+            if (!response) {
+              return {
+                kind: "fallback_eligible",
+                reason: "empty_response",
+                finalUrl: currentUrl,
+                partialData: null,
+              };
+            }
+
+            if (!response.ok) {
+              await response.body?.cancel().catch(() => { });
+              if (BLOCKED_HTTP_STATUSES.has(response.status)) {
+                return {
+                  kind: "fallback_eligible",
+                  reason: `blocked_status_${response.status}`,
+                  finalUrl: currentUrl,
+                  partialData: null,
+                };
+              }
+              return {
+                kind: "hard_failure",
+                reason: `http_status_${response.status}`,
+                finalUrl: currentUrl,
+              };
+            }
+
+            // Only parse HTML responses (ignore PDFs, images, ZIPs, JSON APIs, etc.)
+            const contentType = (response.headers.get("content-type") ?? "").toLowerCase();
+            if (
+              contentType &&
+              !contentType.includes("text/html") &&
+              !contentType.includes("application/xhtml+xml")
+            ) {
+              await response.body?.cancel().catch(() => { });
+              return {
+                kind: "hard_failure",
+                reason: "non_html_content_type",
+                finalUrl: currentUrl,
+              };
+            }
+
+            // Read only up to MAX_RESPONSE_BYTES of HTML
+            const html = await readResponseUpToLimit(response, MAX_RESPONSE_BYTES);
+            if (!html.trim()) {
+              return {
+                kind: "fallback_eligible",
+                reason: "no_usable_title",
+                finalUrl: currentUrl,
+                partialData: null,
+              };
+            }
+
+            const rawData = parseProductMetadata(html, currentUrl.toString());
+            const hasBlockedTitle =
+              rawData.title !== null && isBlockedTitle(rawData.title);
+
+              // If the site served a CAPTCHA / anti-bot wall, discard block-page fields and use fallback
+              if (
+                isBotChallengeHtml(html) ||
+                hasBlockedTitle ||
+                isBlockedDescription(rawData.description)
+              ) {
+                return {
+                  kind: "fallback_eligible",
+                  reason: "bot_block_page",
+                  finalUrl: currentUrl,
+                  partialData: null,
+                };
+              }
+
+              const sanitized = sanitizePreviewData(rawData);
+
+              // Trigger fallback if no usable title was found, while preserving any valid fields we did extract
+              if (!sanitized.title) {
+                return {
+                  kind: "fallback_eligible",
+                  reason: "no_usable_title",
+                  finalUrl: currentUrl,
+                  partialData: sanitized,
+                };
+              }
+
+              return {
+                kind: "success",
+                data: sanitized,
+                finalUrl: currentUrl,
+              };
+            } catch (error) {
+              // Handles timeouts (AbortError), network failures, TLS errors, etc.
+              const isTimeout =
+                controller.signal.aborted ||
+                (error instanceof Error && error.name === "AbortError");
+              return {
+                kind: "fallback_eligible",
+                reason: isTimeout ? "timeout" : "fetch_error",
+                finalUrl: currentUrl,
+                partialData: null,
+              };
+            } finally {
+              clearTimeout(timeoutId);
+            }
+          }
+
+          /**
+           * Safely fetches a remote product page server-side and extracts its metadata.
+           * Runs the direct fetcher first (with SSRF protection, manual redirect validation,
+           * 10s timeout, and 3 MB HTML limit), and falls back to Microlink Pro only for
+           * validated public URLs when the primary fetch is blocked, errors, times out,
+           * hits a CAPTCHA/anti-bot page, or finds no usable title.
+           */
+          export async function fetchLinkPreview(
+            rawUrl: string
+          ): Promise<LinkPreviewResult> {
+            const deadlineMs = Date.now() + FETCH_TIMEOUT_MS;
+
+            const initialUrl = await validatePublicUrl(rawUrl, deadlineMs);
+            if (!initialUrl) {
+              console.warn("[link-preview]", {
+                method: "primary",
+                outcome: "rejected",
+                reason: "invalid_or_ssrf_blocked_url",
+              });
+              return {
+                ok: false,
+                error: FRIENDLY_FETCH_ERROR,
+                status: 400,
+              };
+            }
+
+            const primary = await fetchPrimaryLinkPreview(initialUrl, deadlineMs);
+
+            if (primary.kind === "success") {
+              console.info("[link-preview]", {
+                method: "primary",
+                outcome: "success",
+                url: sanitizeUrlForLog(primary.finalUrl),
+              });
+              return {
+                ok: true,
+                data: primary.data,
+                status: 200,
+              };
+            }
+
+            if (primary.kind === "rejected") {
+              console.warn("[link-preview]", {
+                method: "primary",
+                outcome: "rejected",
+                reason: primary.reason,
+                url: sanitizeUrlForLog(initialUrl),
+              });
+              return {
+                ok: false,
+                error: FRIENDLY_FETCH_ERROR,
+                status: 400,
+              };
+            }
+
+            if (primary.kind === "hard_failure") {
+              console.warn("[link-preview]", {
+                method: "primary",
+                outcome: "failed",
+                primaryFailureReason: primary.reason,
+                url: sanitizeUrlForLog(primary.finalUrl),
+              });
+              return {
+                ok: false,
+                error: FRIENDLY_FETCH_ERROR,
+                status: 422,
+              };
+            }
+
+            // Primary failed with a fallback-eligible reason on an SSRF-validated URL
+            const safeLogUrl = sanitizeUrlForLog(primary.finalUrl);
+            const microlink = await fetchFromMicrolink(primary.finalUrl.toString());
+
+            if (!microlink.ok) {
+              console.warn("[link-preview]", {
+                method: "microlink",
+                outcome: "failed",
+                primaryFailureReason: primary.reason,
+                fallbackFailureReason: microlink.reason,
+                url: safeLogUrl,
+              });
+              return {
+                ok: false,
+                error: FRIENDLY_FETCH_ERROR,
+                status: 422,
+              };
+            }
+
+            const merged = mergePreviewData(primary.partialData, microlink.data);
+            const hasUsableData = Boolean(
+              merged.title ||
+              merged.price !== null ||
+              (merged.image && merged.description)
+            );
+
+            if (!hasUsableData) {
+              console.warn("[link-preview]", {
+                method: "microlink",
+                outcome: "failed",
+                primaryFailureReason: primary.reason,
+                fallbackFailureReason: "microlink_no_usable_metadata",
+                url: safeLogUrl,
+              });
+              return {
+                ok: false,
+                error: FRIENDLY_FETCH_ERROR,
+                status: 422,
+              };
+            }
+
+            console.info("[link-preview]", {
+              method: "microlink",
+              outcome: "success",
+              primaryFailureReason: primary.reason,
+              url: safeLogUrl,
+            });
+
+            return {
+              ok: true,
+              data: merged,
+              status: 200,
+            };
+          }

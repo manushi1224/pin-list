@@ -9,6 +9,8 @@ import {
 // Node.js runtime is required for DNS + IP checks used in SSRF protection
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// Allow enough time for the primary fetch (10s) plus the Microlink fallback (15s)
+export const maxDuration = 30;
 
 const requestSchema = z.object({
   url: z.string().trim().min(1).max(2048),
@@ -55,7 +57,7 @@ export async function POST(request: Request) {
     );
   }
 
-  // 3. Safely fetch and parse metadata (SSRF protection, 5s timeout, byte limit)
+  // 3. Safely fetch and parse metadata (SSRF protection, primary 10s fetch + 15s Microlink fallback)
   const result = await fetchLinkPreview(parsed.data.url);
 
   if (!result.ok || !result.data) {
