@@ -48,6 +48,38 @@ type PreviewStatus = "idle" | "loading" | "success" | "error";
 const FRIENDLY_PREVIEW_ERROR =
   "Couldn't read this link, please fill details manually.";
 
+/**
+ * Extracts a clean http(s) URL from a pasted string, supporting:
+ * - Standard URLs ("https://www.amazon.in/dp/...")
+ * - Bare domains without a scheme ("www.amazon.in/dp/..." -> "https://www.amazon.in/dp/...")
+ * - Mobile app share snippets ("Sony WH-1000XM5 https://amzn.in/d/abc123")
+ */
+function extractCandidateUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  const direct = getSafeExternalUrl(trimmed);
+  if (direct) return direct;
+
+  // Look for an embedded http(s):// URL inside shared text
+  const embeddedMatch = trimmed.match(/https?:\/\/[^\s<>"']+/i);
+  if (embeddedMatch) {
+    const cleaned = embeddedMatch[0].replace(/[.,;:!?)\]]+$/, "");
+    const embedded = getSafeExternalUrl(cleaned);
+    if (embedded) return embedded;
+  }
+
+  // Allow bare hostnames like "www.flipkart.com/..." or "amzn.in/d/..."
+  if (
+    !/\s/.test(trimmed) &&
+    /^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+([/:?#]|$)/.test(trimmed)
+  ) {
+    return getSafeExternalUrl(`https://${trimmed}`);
+  }
+
+  return null;
+}
+
 export default function WishForm({
   mode,
   categories,
@@ -66,6 +98,8 @@ export default function WishForm({
 
   // Track active link-preview fetch so newer pastes cancel older requests cleanly
   const abortControllerRef = useRef<AbortController | null>(null);
+  // Prevent the synchronous onChange triggered right after onPaste from clearing the loading state
+  const skipNextLinkChangeResetRef = useRef(false);
 
   // Track photos uploaded during THIS form session (not yet saved to the database).
   // If the user replaces or removes a freshly uploaded photo before saving, we delete
@@ -125,7 +159,7 @@ export default function WishForm({
   const nameValue = watch("name") ?? "";
 
   const hasLinkText = linkValue.trim().length > 0;
-  const safePreviewUrl = getSafeExternalUrl(linkValue);
+  const safePreviewUrl = extractCandidateUrl(linkValue);
   const currencySymbol = getCurrencySymbol(currencyValue);
 
   // Cancel any in-flight link preview request if the user navigates away
@@ -194,6 +228,7 @@ export default function WishForm({
 
     setPreviewStatus("loading");
     setPreviewMessage("Fetching details...");
+    setSuggestedLinkImage(null);
 
     try {
       const response = await fetch("/api/link-preview", {
@@ -290,7 +325,8 @@ export default function WishForm({
   }
 
   /**
-   * Automatically triggers link preview right after the user pastes a URL.
+   * Automatically triggers link preview right after the user pastes a URL
+   * (including bare domains like "www.amazon.in/..." or mobile share text).
    */
   function handleLinkPaste(event: React.ClipboardEvent<HTMLInputElement>) {
     const pastedText = event.clipboardData.getData("text").trim();
@@ -306,9 +342,19 @@ export default function WishForm({
     ).trim();
 
     const candidateUrl =
-      getSafeExternalUrl(nextValue) ?? getSafeExternalUrl(pastedText);
+      extractCandidateUrl(nextValue) ?? extractCandidateUrl(pastedText);
 
     if (candidateUrl) {
+      // If the user pasted share text or a bare URL without https://, clean the input value too
+      if (candidateUrl !== nextValue) {
+        event.preventDefault();
+        setValue("link", candidateUrl, {
+          shouldDirty: true,
+          shouldValidate: true,
+        });
+      } else {
+        skipNextLinkChangeResetRef.current = true;
+      }
       void fetchLinkDetails(candidateUrl);
     }
   }
@@ -426,7 +472,15 @@ export default function WishForm({
                 <button
                   type="button"
                   disabled={isSubmitting || previewStatus === "loading"}
-                  onClick={() => void fetchLinkDetails(safePreviewUrl)}
+                  onClick={() => {
+                    if (linkValue.trim() !== safePreviewUrl) {
+                      setValue("link", safePreviewUrl, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                    }
+                    void fetchLinkDetails(safePreviewUrl);
+                  }}
                   className="inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-xs font-medium text-zinc-200 transition hover:bg-card-hover hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Wand2 className="h-3 w-3" />
@@ -468,6 +522,10 @@ export default function WishForm({
               aria-invalid={Boolean(errors.link)}
               {...register("link", {
                 onChange: () => {
+                  if (skipNextLinkChangeResetRef.current) {
+                    skipNextLinkChangeResetRef.current = false;
+                    return;
+                  }
                   if (previewStatus === "error" || previewStatus === "success") {
                     setPreviewStatus("idle");
                     setPreviewMessage(null);

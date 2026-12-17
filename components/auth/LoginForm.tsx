@@ -13,7 +13,7 @@ interface LoginFormProps {
 
 export default function LoginForm({
   initialError,
-  nextPath = "/",
+  nextPath = "/list",
 }: LoginFormProps) {
   const router = useRouter();
   const supabase = createClient();
@@ -34,7 +34,7 @@ export default function LoginForm({
 
   // Safe relative redirect target
   const safeNext =
-    nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/";
+    nextPath.startsWith("/") && !nextPath.startsWith("//") ? nextPath : "/list";
 
   function switchMode(nextMode: AuthMode) {
     setMode(nextMode);
@@ -48,7 +48,7 @@ export default function LoginForm({
     setIsGoogleLoading(true);
 
     const callbackUrl = new URL("/auth/callback", window.location.origin);
-    if (safeNext !== "/") {
+    if (safeNext !== "/list") {
       callbackUrl.searchParams.set("next", safeNext);
     }
 

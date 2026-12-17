@@ -25,9 +25,9 @@ export const FRIENDLY_FETCH_ERROR =
   "Couldn't read this link, please fill details manually.";
 
 // Safety limits
-const FETCH_TIMEOUT_MS = 5000; // 5-second total budget
-const MAX_RESPONSE_BYTES = 1536 * 1024; // Read at most 1.5 MB of HTML (many stores put JSON-LD near the end)
-const MAX_REDIRECTS = 3;
+const FETCH_TIMEOUT_MS = 10000; // 10-second total budget (handles redirect chains + slower stores)
+const MAX_RESPONSE_BYTES = 3 * 1024 * 1024; // Read up to 3 MB of HTML (stores like Flipkart place JSON-LD near ~1.8 MB)
+const MAX_REDIRECTS = 6; // Short links (amzn.in, dl.flipkart.com, bit.ly) can hop 3-5 times
 const MAX_TITLE_LENGTH = 120;
 const MAX_DESCRIPTION_LENGTH = 500;
 const MAX_IMAGE_URL_LENGTH = 2048;
@@ -44,21 +44,26 @@ const BLOCKED_HOSTNAMES = new Set([
   "instance-data",
 ]);
 
-// Titles commonly returned by anti-bot walls / captchas instead of real product pages
+// Titles commonly returned by anti-bot walls / captchas / empty interstitials instead of real product pages
 const BOT_BLOCK_TITLE_PATTERNS = [
   /^just a moment\.{0,3}$/i,
   /^attention required/i,
   /^access denied/i,
   /^robot check/i,
+  /^robot or human/i,
   /^are you a robot/i,
   /^verify you are human/i,
   /^security check/i,
   /^captcha/i,
+  /^continue shopping$/i,
   /^sorry!\s*something went wrong/i,
+  /^something went wrong/i,
   /^pardon our interruption/i,
   /^403 forbidden/i,
   /^503 service unavailable/i,
   /^page not found/i,
+  /^amazon\.[a-z.]+$/i,
+  /^flipkart\.com$/i,
 ];
 
 /**
@@ -158,9 +163,21 @@ async function validatePublicUrl(
   rawUrl: string,
   deadlineMs: number
 ): Promise<URL | null> {
+  let candidate = rawUrl.trim();
+  if (!candidate) return null;
+
+  // Allow bare hostnames like "www.amazon.in/dp/..." by defaulting to https://
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(candidate)) {
+    if (/^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+([/:?#]|$)/.test(candidate)) {
+      candidate = `https://${candidate}`;
+    } else {
+      return null;
+    }
+  }
+
   let parsed: URL;
   try {
-    parsed = new URL(rawUrl.trim());
+    parsed = new URL(candidate);
   } catch {
     return null;
   }
@@ -361,7 +378,7 @@ function resolveImageUrl(raw: unknown, baseUrl: string): string | null {
  */
 function parsePriceValue(raw: unknown): number | null {
   if (typeof raw === "number") {
-    if (!Number.isFinite(raw) || raw < 0 || raw > 9999999999) return null;
+    if (!Number.isFinite(raw) || raw <= 0 || raw > 9999999999) return null;
     return Math.round(raw * 100) / 100;
   }
 
@@ -393,13 +410,61 @@ function parsePriceValue(raw: unknown): number | null {
 }
 
 /**
- * Normalizes a 3-letter ISO currency code (e.g. "inr" -> "INR").
+ * Normalizes a 3-letter ISO currency code (e.g. "inr" -> "INR") or common currency symbol.
  */
 function parseCurrencyCode(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
-  const cleaned = raw.trim().toUpperCase();
+  const cleaned = decodeHtmlEntities(raw).trim().toUpperCase();
   if (/^[A-Z]{3}$/.test(cleaned)) {
     return cleaned;
+  }
+  if (cleaned.includes("₹") || cleaned === "RS." || cleaned === "RS") return "INR";
+  if (cleaned === "S$" || cleaned === "SG$") return "SGD";
+  if (cleaned === "A$" || cleaned === "AU$") return "AUD";
+  if (cleaned === "C$" || cleaned === "CA$") return "CAD";
+  if (cleaned === "US$" || cleaned === "$") return "USD";
+  if (cleaned.includes("€")) return "EUR";
+  if (cleaned.includes("£")) return "GBP";
+  if (cleaned.includes("¥")) return "JPY";
+  return null;
+}
+
+/**
+ * Infers currency from well-known regional e-commerce hostnames as a last resort
+ * when a price was extracted without an explicit currency code.
+ */
+function inferCurrencyFromUrl(pageUrl: string): string | null {
+  try {
+    const host = new URL(pageUrl).hostname.toLowerCase();
+    if (
+      host.endsWith(".in") ||
+      host.endsWith("flipkart.com") ||
+      host.endsWith("myntra.com") ||
+      host.endsWith("nykaa.com") ||
+      host.endsWith("ajio.com") ||
+      host.endsWith("meesho.com") ||
+      host.endsWith("croma.com") ||
+      host.endsWith("tatacliq.com")
+    ) {
+      return "INR";
+    }
+    if (host.endsWith(".co.uk")) return "GBP";
+    if (host.endsWith(".co.jp")) return "JPY";
+    if (host.endsWith(".com.au")) return "AUD";
+    if (host.endsWith(".ca")) return "CAD";
+    if (host.endsWith(".sg")) return "SGD";
+    if (host.endsWith(".ae")) return "AED";
+    if (
+      host.endsWith(".de") ||
+      host.endsWith(".fr") ||
+      host.endsWith(".es") ||
+      host.endsWith(".it") ||
+      host.endsWith(".nl")
+    ) {
+      return "EUR";
+    }
+  } catch {
+    // Ignore invalid URL
   }
   return null;
 }
@@ -736,14 +801,14 @@ function extractFallbackHtmlPrice(html: string): {
   price: number | null;
   currency: string | null;
 } {
-  // 1. Embedded JSON priceAmount (used by Amazon and similar storefronts)
+  // 1. Embedded JSON price fields (used by Amazon, Flipkart, and similar storefronts)
   const priceAmountMatch = html.match(
-    /"priceAmount"\s*:\s*["']?(\d+(?:\.\d{1,2})?)["']?/i
+    /"(?:priceAmount|finalPrice|sellingPrice|salePrice)"\s*:\s*["']?(\d+(?:\.\d{1,2})?)["']?/i
   );
   if (priceAmountMatch) {
     const price = parsePriceValue(priceAmountMatch[1]);
     if (price !== null) {
-      // Look near priceAmount for currencyCode (e.g. "INR", "USD")
+      // Look near the matched price for currencyCode (e.g. "INR", "USD")
       const start = Math.max(0, (priceAmountMatch.index ?? 0) - 200);
       const end = Math.min(html.length, (priceAmountMatch.index ?? 0) + 400);
       const snippet = html.slice(start, end);
@@ -763,16 +828,23 @@ function extractFallbackHtmlPrice(html: string): {
   );
   if (wholeMatch) {
     const start = wholeMatch.index ?? 0;
+    const aroundWhole = html.slice(Math.max(0, start - 200), start + 250);
     const afterWhole = html.slice(start, start + 250);
     const fractionMatch = afterWhole.match(
       /class\s*=\s*["'][^"']*\ba-price-fraction\b[^"']*["'][^>]*>(\d{1,2})/i
+    );
+    const symbolMatch = aroundWhole.match(
+      /class\s*=\s*["'][^"']*\ba-price-symbol\b[^"']*["'][^>]*>([^<]+)</i
     );
     const combined = fractionMatch
       ? `${wholeMatch[1]}.${fractionMatch[1]}`
       : wholeMatch[1];
     const price = parsePriceValue(combined);
     if (price !== null) {
-      return { price, currency: null };
+      return {
+        price,
+        currency: parseCurrencyCode(symbolMatch?.[1]),
+      };
     }
   }
 
@@ -837,13 +909,14 @@ export function parseProductMetadata(
   twitterPrice ??
     fallbackPrice.price;
 
-  // Currency: prefer JSON-LD currency, then Open Graph / product meta tags, then HTML fallback
+  // Currency: prefer JSON-LD currency, then Open Graph / product meta tags, HTML fallback, or regional domain
   const currency =
     jsonLd.currency ??
     parseCurrencyCode(meta.get("product:price:currency")) ??
     parseCurrencyCode(meta.get("og:price:currency")) ??
-  parseCurrencyCode(meta.get("pricecurrency")) ??
-    fallbackPrice.currency;
+    parseCurrencyCode(meta.get("pricecurrency")) ??
+    fallbackPrice.currency ??
+    (price !== null ? inferCurrencyFromUrl(pageUrl) : null);
 
   return {
     title,
@@ -899,13 +972,19 @@ export async function fetchLinkPreview(
       response = await fetch(currentUrl.toString(), {
         method: "GET",
         redirect: "manual",
+        cache: "no-store",
         signal: controller.signal,
         headers: {
           "User-Agent":
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
           Accept:
-            "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-          "Accept-Language": "en-IN,en;q=0.9",
+            "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+          "Accept-Language": "en-IN,en-US;q=0.9,en;q=0.8",
+          "Sec-Fetch-Dest": "document",
+          "Sec-Fetch-Mode": "navigate",
+          "Sec-Fetch-Site": "none",
+          "Sec-Fetch-User": "?1",
+          "Upgrade-Insecure-Requests": "1",
           "Cache-Control": "no-cache",
         },
       });

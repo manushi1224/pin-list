@@ -11,6 +11,7 @@ import {
   Pencil,
   Plus,
   Trash2,
+  UploadCloud,
   X,
 } from "lucide-react";
 import {
@@ -73,6 +74,7 @@ export default function SettingsClient({
   const [currency, setCurrency] =
     useState<SettingsCurrencyCode>(initialCurrency);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [isDraggingAvatar, setIsDraggingAvatar] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
 
@@ -101,13 +103,13 @@ export default function SettingsClient({
   const showAvatarImage = Boolean(avatarUrl && !avatarFailed);
 
   // ---- Avatar Upload (compressed client-side -> Supabase Storage) ----
-  async function handleAvatarChange(
-    event: React.ChangeEvent<HTMLInputElement>
-  ) {
-    const file = event.target.files?.[0];
-    // Reset input so re-selecting the same file works
-    event.target.value = "";
-    if (!file) return;
+  async function uploadAvatarFile(file: File | null | undefined) {
+    if (!file || isUploadingAvatar) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please drop an image file (JPG, PNG, WebP, or GIF).");
+      return;
+    }
 
     setIsUploadingAvatar(true);
     try {
@@ -146,6 +148,52 @@ export default function SettingsClient({
     } finally {
       setIsUploadingAvatar(false);
     }
+  }
+
+  function handleAvatarChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    // Reset input so re-selecting the same file works
+    event.target.value = "";
+    void uploadAvatarFile(file);
+  }
+
+  function handleAvatarDragEnter(event: React.DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (isUploadingAvatar) return;
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = "copy";
+    }
+    if (!isDraggingAvatar) setIsDraggingAvatar(true);
+  }
+
+  function handleAvatarDragOver(event: React.DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (isUploadingAvatar) return;
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = "copy";
+    }
+    if (!isDraggingAvatar) setIsDraggingAvatar(true);
+  }
+
+  function handleAvatarDragLeave(event: React.DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      return;
+    }
+    setIsDraggingAvatar(false);
+  }
+
+  function handleAvatarDrop(event: React.DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDraggingAvatar(false);
+    if (isUploadingAvatar) return;
+
+    const file = event.dataTransfer.files?.[0];
+    void uploadAvatarFile(file);
   }
 
   function handleRemoveAvatar() {
@@ -311,8 +359,18 @@ export default function SettingsClient({
         </h2>
 
         <form onSubmit={handleSaveProfile} className="space-y-5">
-          {/* Avatar upload row */}
-          <div className="flex items-center gap-4">
+          {/* Avatar upload row (supports click & drag-and-drop) */}
+          <div
+            onDragEnter={handleAvatarDragEnter}
+            onDragOver={handleAvatarDragOver}
+            onDragLeave={handleAvatarDragLeave}
+            onDrop={handleAvatarDrop}
+            className={`flex items-center gap-4 rounded-2xl border-2 border-dashed p-3.5 transition ${
+              isDraggingAvatar
+                ? "border-accent bg-accent/10"
+                : "border-white/10 bg-card/50 hover:border-white/20"
+            }`}
+          >
             <div className="relative h-16 w-16 shrink-0 sm:h-20 sm:w-20">
               {showAvatarImage ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -326,6 +384,12 @@ export default function SettingsClient({
               ) : (
                 <div className="flex h-full w-full items-center justify-center rounded-full bg-accent text-xl font-bold text-accent-foreground">
                   {initials}
+                </div>
+              )}
+
+              {isDraggingAvatar && !isUploadingAvatar && (
+                <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/70">
+                  <UploadCloud className="h-5 w-5 text-accent" />
                 </div>
               )}
 
@@ -370,7 +434,9 @@ export default function SettingsClient({
                 )}
               </div>
               <p className="text-xs text-zinc-500">
-                JPG, PNG, or WebP. Compressed automatically.
+                {isDraggingAvatar
+                  ? "Drop image to upload as your avatar"
+                  : "Drag & drop an image here, or click Change photo. JPG, PNG, or WebP."}
               </p>
             </div>
           </div>

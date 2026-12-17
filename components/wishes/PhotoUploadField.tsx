@@ -332,14 +332,29 @@ export default function PhotoUploadField({
     void handleFileSelected(file);
   }
 
+  function handleDragEnter(event: React.DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (disabled || isUploading) return;
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = "copy";
+    }
+    if (!isDragging) setIsDragging(true);
+  }
+
   function handleDragOver(event: React.DragEvent<HTMLDivElement>) {
     event.preventDefault();
+    event.stopPropagation();
     if (disabled || isUploading) return;
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = "copy";
+    }
     if (!isDragging) setIsDragging(true);
   }
 
   function handleDragLeave(event: React.DragEvent<HTMLDivElement>) {
     event.preventDefault();
+    event.stopPropagation();
     if (event.currentTarget.contains(event.relatedTarget as Node | null)) {
       return;
     }
@@ -348,11 +363,36 @@ export default function PhotoUploadField({
 
   function handleDrop(event: React.DragEvent<HTMLDivElement>) {
     event.preventDefault();
+    event.stopPropagation();
     setIsDragging(false);
     if (disabled || isUploading) return;
 
-    const file = event.dataTransfer.files?.[0];
+    let file: File | null | undefined = event.dataTransfer.files?.[0];
+    if (!file && event.dataTransfer.items?.length) {
+      for (const item of Array.from(event.dataTransfer.items)) {
+        if (item.kind === "file") {
+          file = item.getAsFile();
+          if (file) break;
+        }
+      }
+    }
     void handleFileSelected(file);
+  }
+
+  function handlePaste(event: React.ClipboardEvent<HTMLDivElement>) {
+    if (disabled || isUploading) return;
+    const items = event.clipboardData?.items;
+    if (!items) return;
+    for (const item of Array.from(items)) {
+      if (item.kind === "file" && item.type.startsWith("image/")) {
+        const file = item.getAsFile();
+        if (file) {
+          event.preventDefault();
+          void handleFileSelected(file);
+          return;
+        }
+      }
+    }
   }
 
   function handleRemove() {
@@ -526,13 +566,26 @@ export default function PhotoUploadField({
         </div>
       ) : safeCurrentUrl ? (
         <div
+          onDragEnter={handleDragEnter}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
-          className={`overflow-hidden rounded-2xl transition ${
-            isDragging ? "bg-accent/10 ring-2 ring-accent/50" : "bg-card"
+          onPaste={handlePaste}
+          className={`relative overflow-hidden rounded-2xl transition ${
+            isDragging
+              ? "border-2 border-dashed border-accent bg-accent/10"
+              : "bg-card"
           }`}
         >
+          {isDragging && (
+            <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-1.5 bg-background/85 backdrop-blur-sm">
+              <UploadCloud className="h-7 w-7 text-accent" />
+              <p className="text-sm font-semibold text-white">
+                Drop photo to replace
+              </p>
+            </div>
+          )}
+
           <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
             {!previewFailed ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -557,8 +610,12 @@ export default function PhotoUploadField({
                     ? "Couldn't load this image preview"
                     : "Photo attached"}
                 </p>
-                {sizeInfo && !previewFailed && (
+                {sizeInfo && !previewFailed ? (
                   <p className="mt-0.5 text-xs text-zinc-400">{sizeInfo}</p>
+                ) : (
+                  <p className="mt-0.5 hidden text-xs text-zinc-500 sm:block">
+                    Drag &amp; drop a new photo here to replace
+                  </p>
                 )}
               </div>
 
@@ -597,24 +654,41 @@ export default function PhotoUploadField({
               openFilePicker();
             }
           }}
+          onDragEnter={handleDragEnter}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
+          onPaste={handlePaste}
           aria-disabled={disabled}
-          className={`group flex cursor-pointer flex-col items-center justify-center rounded-2xl px-4 py-10 text-center transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+          className={`group flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-9 text-center transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
             isDragging
-              ? "bg-accent/10 ring-2 ring-accent/60"
-              : "bg-card hover:bg-[#222227]"
+              ? "border-accent bg-accent/10"
+              : "border-white/15 bg-card hover:border-white/30 hover:bg-[#222227]"
           } ${disabled ? "pointer-events-none opacity-60" : ""}`}
         >
-          {isDragging ? (
-            <UploadCloud className="h-7 w-7 text-accent" />
-          ) : (
-            <ImagePlus className="h-7 w-7 text-zinc-400 transition group-hover:text-white" />
-          )}
+          <div
+            className={`flex h-12 w-12 items-center justify-center rounded-full transition ${
+              isDragging
+                ? "bg-accent/20 text-accent"
+                : "bg-white/[0.06] text-zinc-400 group-hover:bg-white/[0.1] group-hover:text-white"
+            }`}
+          >
+            {isDragging ? (
+              <UploadCloud className="h-6 w-6" />
+            ) : (
+              <ImagePlus className="h-6 w-6" />
+            )}
+          </div>
 
-          <p className="mt-2.5 text-sm font-medium text-zinc-300 group-hover:text-white">
-            {isDragging ? "Drop photo to upload" : "Add a photo"}
+          <p className="mt-3 text-sm font-medium text-zinc-200 group-hover:text-white">
+            {isDragging
+              ? "Drop photo to upload"
+              : "Drag & drop a photo here"}
+          </p>
+          <p className="mt-1 text-xs text-zinc-500">
+            {isDragging
+              ? "Release to compress and upload"
+              : "or click to browse · JPG, PNG, WebP (or paste)"}
           </p>
 
           {/* Dedicated mobile shortcut for Camera */}
