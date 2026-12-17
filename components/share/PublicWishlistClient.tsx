@@ -12,6 +12,8 @@ import {
   Send,
   X,
 } from "lucide-react";
+import CategoryIcon from "@/components/ui/CategoryIcon";
+import PriorityIcon from "@/components/ui/PriorityIcon";
 import {
   PRIORITY_CONFIG,
   formatPrice,
@@ -222,11 +224,10 @@ export default function PublicWishlistClient({
                 type="button"
                 onClick={() => setSelectedCategoryId("all")}
                 aria-pressed={selectedCategoryId === "all"}
-                className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition active:scale-95 sm:text-sm ${
-                  selectedCategoryId === "all"
+                className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition active:scale-95 sm:text-sm ${selectedCategoryId === "all"
                     ? "bg-accent text-accent-foreground shadow-sm"
                     : "bg-black/25 text-white/90 backdrop-blur-md hover:bg-black/40 hover:text-white"
-                }`}
+                  }`}
               >
                 All
               </button>
@@ -239,16 +240,16 @@ export default function PublicWishlistClient({
                     type="button"
                     onClick={() => setSelectedCategoryId(category.id)}
                     aria-pressed={isActive}
-                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs transition active:scale-95 sm:text-sm ${
-                      isActive
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs transition active:scale-95 sm:text-sm ${isActive
                         ? "bg-accent font-semibold text-accent-foreground shadow-sm"
                         : "bg-black/25 font-normal text-white/90 backdrop-blur-md hover:bg-black/40 hover:text-white"
-                    }`}
+                      }`}
                   >
+                    <CategoryIcon
+                      icon={category.emoji}
+                      className="h-3.5 w-3.5 shrink-0"
+                    />
                     <span>{category.name}</span>
-                    <span aria-hidden="true" className="text-[13px] leading-none">
-                      {category.emoji}
-                    </span>
                   </button>
                 );
               })}
@@ -495,9 +496,8 @@ function PublicWishCard({
             decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImageFailed(true)}
-            className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] ${
-              isGot ? "opacity-70 grayscale-[35%]" : ""
-            }`}
+            className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] ${isGot ? "opacity-70 grayscale-[35%]" : ""
+              }`}
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-zinc-900">
@@ -525,8 +525,12 @@ function PublicWishCard({
                     backgroundColor: wish.category.color,
                     color: getPillTextColor(wish.category.color),
                   }}
-                  className="inline-flex max-w-full items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold leading-tight"
+                  className="inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold leading-tight"
                 >
+                  <CategoryIcon
+                    icon={wish.category.emoji}
+                    className="h-3 w-3 shrink-0"
+                  />
                   <span className="truncate">{wish.category.name}</span>
                 </span>
               ) : (
@@ -546,11 +550,10 @@ function PublicWishCard({
           {/* Wish Name */}
           <h3
             title={wish.name}
-            className={`truncate font-sans text-[15px] font-medium leading-snug ${
-              isGot
+            className={`truncate font-sans text-[15px] font-medium leading-snug ${isGot
                 ? "text-zinc-400 line-through decoration-zinc-500"
                 : "text-white"
-            }`}
+              }`}
           >
             {wish.name}
           </h3>
@@ -563,16 +566,15 @@ function PublicWishCard({
           )}
         </div>
 
-        {/* Footer: Quiet priority dot + Action Pills */}
+        {/* Footer: Priority icon + Action Pills */}
         <div className="flex items-center justify-between gap-2 pt-0.5">
           <span
             title={priority.label}
             className="inline-flex min-w-0 items-center gap-1.5 text-[11px] text-zinc-400"
           >
-            <span
-              aria-hidden="true"
-              style={{ backgroundColor: priority.color }}
-              className="h-1.5 w-1.5 shrink-0 rounded-full"
+            <PriorityIcon
+              priority={wish.priority}
+              className="h-3 w-3 shrink-0"
             />
             <span className="truncate">{priority.label}</span>
           </span>

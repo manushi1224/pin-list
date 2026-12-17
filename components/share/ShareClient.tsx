@@ -20,6 +20,7 @@ import {
   regenerateShareLink,
   saveShareSettings,
 } from "@/app/(app)/share/actions";
+import CategoryIcon from "@/components/ui/CategoryIcon";
 import type { Category, Share } from "@/types/database";
 
 export interface CategoryWithCount extends Category {
@@ -271,11 +272,10 @@ export default function ShareClient({
             type="button"
             onClick={handleSelectAllCategories}
             aria-pressed={isAllCategories}
-            className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition-all duration-150 active:scale-95 sm:text-sm ${
-              isAllCategories
+            className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition-all duration-150 active:scale-95 sm:text-sm ${isAllCategories
                 ? "bg-accent text-accent-foreground shadow-sm"
                 : "bg-card text-zinc-300 hover:bg-card-hover hover:text-white"
-            }`}
+              }`}
           >
             All categories
           </button>
@@ -290,16 +290,16 @@ export default function ShareClient({
                 type="button"
                 onClick={() => handleToggleCategory(category.id)}
                 aria-pressed={isSelected}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs transition-all duration-150 active:scale-95 sm:text-sm ${
-                  isSelected
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs transition-all duration-150 active:scale-95 sm:text-sm ${isSelected
                     ? "bg-accent font-semibold text-accent-foreground shadow-sm"
                     : "bg-card font-normal text-zinc-200 hover:bg-card-hover hover:text-white"
-                }`}
+                  }`}
               >
+                <CategoryIcon
+                  icon={category.emoji}
+                  className="h-3.5 w-3.5 shrink-0"
+                />
                 <span>{category.name}</span>
-                <span aria-hidden="true" className="text-[13px] leading-none">
-                  {category.emoji}
-                </span>
               </button>
             );
           })}
@@ -474,14 +474,12 @@ export default function ShareClient({
             aria-checked={allowComments}
             aria-label="Allow commenting"
             onClick={() => setAllowComments((prev) => !prev)}
-            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
-              allowComments ? "bg-accent" : "bg-zinc-700"
-            }`}
+            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${allowComments ? "bg-accent" : "bg-zinc-700"
+              }`}
           >
             <span
-              className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
-                allowComments ? "translate-x-6" : "translate-x-1"
-              }`}
+              className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${allowComments ? "translate-x-6" : "translate-x-1"
+                }`}
             />
           </button>
         </label>
@@ -500,14 +498,12 @@ export default function ShareClient({
             aria-checked={hidePrices}
             aria-label="Hide prices"
             onClick={() => setHidePrices((prev) => !prev)}
-            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
-              hidePrices ? "bg-accent" : "bg-zinc-700"
-            }`}
+            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${hidePrices ? "bg-accent" : "bg-zinc-700"
+              }`}
           >
             <span
-              className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
-                hidePrices ? "translate-x-6" : "translate-x-1"
-              }`}
+              className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${hidePrices ? "translate-x-6" : "translate-x-1"
+                }`}
             />
           </button>
         </label>
@@ -570,11 +566,10 @@ export default function ShareClient({
               type="button"
               disabled={isAnyActionBusy}
               onClick={handleDisable}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition disabled:opacity-50 ${
-                confirmDisable
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium transition disabled:opacity-50 ${confirmDisable
                   ? "bg-red-500 text-white hover:bg-red-600"
                   : "bg-red-500/10 text-red-300 hover:bg-red-500/20"
-              }`}
+                }`}
             >
               {isDisabling ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
