@@ -19,6 +19,7 @@ import {
 import { createWish, updateWish } from "@/app/(app)/wish/actions";
 import PhotoUploadField from "@/components/wishes/PhotoUploadField";
 import PriorityPicker from "@/components/wishes/PriorityPicker";
+import { extractStoreDomain, trackEvent } from "@/lib/analytics";
 import { createClient } from "@/lib/supabase/client";
 import {
   WISH_IMAGES_BUCKET,
@@ -100,6 +101,8 @@ export default function WishForm({
   const abortControllerRef = useRef<AbortController | null>(null);
   // Prevent the synchronous onChange triggered right after onPaste from clearing the loading state
   const skipNextLinkChangeResetRef = useRef(false);
+  // Track whether the user actually used link auto-fill on this form
+  const usedAutofillRef = useRef(false);
 
   // Track photos uploaded during THIS form session (not yet saved to the database).
   // If the user replaces or removes a freshly uploaded photo before saving, we delete
@@ -209,6 +212,7 @@ export default function WishForm({
     if (previousUrl && previousUrl !== suggestedUrl) {
       void cleanupUnsavedSessionUpload(previousUrl);
     }
+    usedAutofillRef.current = true;
     setValue("image_url", suggestedUrl, {
       shouldDirty: true,
       shouldValidate: true,
@@ -245,10 +249,17 @@ export default function WishForm({
       } | null;
 
       if (!response.ok || !payload?.ok || !payload.data) {
+        trackEvent("link_autofill_failed", {
+          domain: extractStoreDomain(targetUrl),
+        });
         setPreviewStatus("error");
         setPreviewMessage(payload?.error || FRIENDLY_PREVIEW_ERROR);
         return;
       }
+
+      trackEvent("link_autofill_success", {
+        domain: extractStoreDomain(targetUrl),
+      });
 
       const data = payload.data;
       const filledFields: string[] = [];
@@ -293,6 +304,10 @@ export default function WishForm({
         setSuggestedLinkImage(data.image);
       }
 
+      if (filledFields.length > 0) {
+        usedAutofillRef.current = true;
+      }
+
       if (filledFields.length > 0 && foundImage) {
         setPreviewStatus("success");
         setPreviewMessage(
@@ -319,6 +334,9 @@ export default function WishForm({
       if (error instanceof DOMException && error.name === "AbortError") {
         return;
       }
+      trackEvent("link_autofill_failed", {
+        domain: extractStoreDomain(targetUrl),
+      });
       setPreviewStatus("error");
       setPreviewMessage(FRIENDLY_PREVIEW_ERROR);
     }
@@ -380,6 +398,19 @@ export default function WishForm({
 
     // The active photo is now persisted in Postgres — clear session tracking
     sessionUploadedUrlsRef.current.clear();
+
+    if (!isEdit) {
+      const categoryName =
+        categories.find((c) => c.id === values.category_id)?.name ??
+        "Uncategorized";
+      trackEvent("wish_added", {
+        has_link: Boolean(values.link?.trim()),
+        priority: values.priority,
+        category: categoryName,
+        used_autofill: usedAutofillRef.current,
+        has_photo: Boolean(values.image_url?.trim()),
+      });
+    }
 
     toast.success(
       isEdit ? "Wish updated successfully!" : "Wish added to your list!"

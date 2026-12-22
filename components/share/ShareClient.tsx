@@ -20,6 +20,7 @@ import {
   regenerateShareLink,
   saveShareSettings,
 } from "@/app/(app)/share/actions";
+import { trackEvent } from "@/lib/analytics";
 import type { Category, Share } from "@/types/database";
 
 export interface CategoryWithCount extends Category {
@@ -169,6 +170,10 @@ export default function ShareClient({
     setHidePrices(result.share.hide_prices);
     setAllowComments(result.share.allow_comments);
 
+    if (wasNew) {
+      trackEvent("share_link_created");
+    }
+
     toast.success(
       wasNew ? "Share link generated!" : "Share settings updated!"
     );
@@ -179,6 +184,7 @@ export default function ShareClient({
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
+      trackEvent("share_link_copied");
       toast.success("Link copied to clipboard!");
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -417,6 +423,7 @@ export default function ShareClient({
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => trackEvent("share_whatsapp_clicked")}
                 className="inline-flex items-center justify-center gap-2 rounded-2xl bg-card px-4 py-3 text-xs font-medium text-zinc-200 transition hover:bg-card-hover hover:text-white active:scale-[0.98] sm:text-sm"
               >
                 <MessageCircle className="h-4 w-4 text-emerald-400" />
@@ -425,6 +432,7 @@ export default function ShareClient({
 
               <a
                 href={mailtoUrl}
+                onClick={() => trackEvent("share_email_clicked")}
                 className="inline-flex items-center justify-center gap-2 rounded-2xl bg-card px-4 py-3 text-xs font-medium text-zinc-200 transition hover:bg-card-hover hover:text-white active:scale-[0.98] sm:text-sm"
               >
                 <Mail className="h-4 w-4 text-zinc-300" />

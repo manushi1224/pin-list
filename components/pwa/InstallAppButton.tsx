@@ -3,6 +3,11 @@
 import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
+import { trackEvent } from "@/lib/analytics";
+
+// Deduplicate events when InstallAppButton is mounted in both Sidebar and Header
+let hasTrackedInstallPrompt = false;
+let hasTrackedAppInstalled = false;
 
 /**
  * Browser's non-standard BeforeInstallPromptEvent type (Chrome, Edge, Android).
@@ -49,11 +54,19 @@ export default function InstallAppButton({
       // Prevent the browser's default mini-infobar so we can trigger it from our button
       event.preventDefault();
       setDeferredPrompt(event as BeforeInstallPromptEvent);
+      if (!hasTrackedInstallPrompt) {
+        hasTrackedInstallPrompt = true;
+        trackEvent("pwa_install_prompt_shown");
+      }
     }
 
     function handleAppInstalled() {
       setIsInstalled(true);
       setDeferredPrompt(null);
+      if (!hasTrackedAppInstalled) {
+        hasTrackedAppInstalled = true;
+        trackEvent("pwa_installed");
+      }
       toast.success("Pinlist installed! You can launch it from your home screen.");
     }
 

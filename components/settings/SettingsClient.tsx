@@ -1,15 +1,18 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   Camera,
   Check,
+  ExternalLink,
   Loader2,
   LogOut,
   Pencil,
   Plus,
+  ShieldCheck,
   Trash2,
   UploadCloud,
   X,
@@ -20,6 +23,9 @@ import {
   updateCategory,
   updateProfileSettings,
 } from "@/app/(app)/settings/actions";
+import GitHubIcon from "@/components/icons/GitHubIcon";
+import { trackEvent } from "@/lib/analytics";
+import { GITHUB_REPO_URL } from "@/lib/constants";
 import { compressImageFile } from "@/lib/image-compression";
 import { WISH_IMAGES_BUCKET, buildWishImagePath } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/client";
@@ -794,7 +800,46 @@ export default function SettingsClient({
       </section>
 
       {/* ===================================================================== */}
-      {/* 3. ACCOUNT / LOGOUT SECTION                                           */}
+      {/* 3. OPEN SOURCE & PRIVACY SECTION                                      */}
+      {/* ===================================================================== */}
+      <section className="flex flex-col items-start justify-between gap-4 border-t border-white/[0.06] pt-7 sm:flex-row sm:items-center">
+        <div>
+          <h2 className="font-sans text-sm font-semibold text-zinc-200">
+            About Pinlist
+          </h2>
+          <p className="mt-0.5 text-xs text-zinc-400">
+            Open source on GitHub. Check the code, report bugs, or manage
+            analytics preferences.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/privacy"
+            className="inline-flex items-center gap-1.5 rounded-full bg-card px-4 py-2.5 text-xs font-medium text-zinc-200 transition-all duration-150 hover:bg-card-hover hover:text-white active:scale-[0.98]"
+          >
+            <ShieldCheck className="h-3.5 w-3.5 text-accent" />
+            <span>Privacy</span>
+          </Link>
+
+          <a
+            href={GITHUB_REPO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() =>
+              trackEvent("github_link_clicked", { location: "settings" })
+            }
+            className="inline-flex items-center gap-2 rounded-full bg-card px-4 py-2.5 text-xs font-medium text-zinc-200 transition-all duration-150 hover:bg-card-hover hover:text-white active:scale-[0.98]"
+          >
+            <GitHubIcon className="h-3.5 w-3.5 shrink-0" />
+            <span>GitHub</span>
+            <ExternalLink className="h-3 w-3 text-zinc-400" />
+          </a>
+        </div>
+      </section>
+
+      {/* ===================================================================== */}
+      {/* 4. ACCOUNT / LOGOUT SECTION                                           */}
       {/* ===================================================================== */}
       <section className="flex flex-col items-start justify-between gap-4 border-t border-white/[0.06] pt-7 sm:flex-row sm:items-center">
         <div>

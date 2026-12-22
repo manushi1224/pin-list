@@ -22,6 +22,7 @@
 - **Forms & Validation:** `react-hook-form`, `@hookform/resolvers`, `zod` (`v4`)
 - **UI & Feedback:** `lucide-react` icons, `sonner` toasts, `@dnd-kit/core` + `@dnd-kit/sortable` + `@dnd-kit/utilities` (drag-to-reorder), `next/font/google` (`Anton` display font, `Inter` body font)
 - **PWA:** `@serwist/next` + `serwist` (service worker caching & offline fallback), `public/manifest.json`, full PNG icon set in `public/icons/`
+- **Analytics:** `@next/third-parties` (`GoogleAnalytics`) with Google Consent Mode v2 (opt-in banner, `analytics_storage` defaults to `"denied"`), sanitized `/w/[slug]` page paths, and typed privacy-safe custom events (`lib/analytics.ts`)
 
 ### Scripts (`package.json`)
 - `npm run dev` — Start local Next.js dev server
@@ -33,6 +34,7 @@
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 - `NEXT_PUBLIC_SITE_URL` *(optional — used for absolute OpenGraph preview URLs; falls back to `VERCEL_URL` or `http://localhost:3000`)*
+- `NEXT_PUBLIC_GA_ID` *(optional — GA4 Measurement ID; only loads in production when set)*
 
 ---
 
@@ -40,10 +42,11 @@
 
 ```text
 app/
-├── layout.tsx                  # Root layout: Anton + Inter fonts, PWA manifest/icons/appleWebApp metadata, dark mode, Sonner Toaster
+├── layout.tsx                  # Root layout: Anton + Inter fonts, PWA metadata, dark mode, Sonner Toaster, production-only GA4 + Consent Mode v2
 ├── globals.css                 # Global styles, Tailwind directives & high-contrast :focus-visible rings
 ├── sw.ts                       # Serwist service worker source (app-shell precaching, defaultCache, /offline fallback)
-├── page.tsx                    # Public Pinlist product landing page (auth-aware CTA + SEO metadata)
+├── page.tsx                    # Public Pinlist product landing page (auth-aware CTA, open-source section, GitHub links + SEO metadata)
+├── privacy/page.tsx            # Public privacy & analytics disclosure page with consent preference toggle
 ├── offline/page.tsx            # Friendly dark-themed offline fallback page
 ├── login/page.tsx              # Sign-in page
 ├── auth/callback/route.ts      # Supabase OAuth / magic-link auth callback handler
@@ -81,7 +84,10 @@ app/
         └── loading.tsx
 
 components/
+├── analytics/                  # AnalyticsRouteTracker (sanitized /w/[slug] page views + OAuth event flush), CookieConsentBanner, PrivacyConsentControl
 ├── auth/                       # LoginForm, UserMenu
+├── common/                     # TrackedGitHubLink
+├── icons/                      # GitHubIcon
 ├── landing/                    # LandingPage, HeroWishlistPreview, LinkAutofillPreview, ShareControlsPreview, ProductArt
 ├── layout/                     # Header, Sidebar, BottomTabBar, KeyboardShortcuts
 ├── pwa/                        # InstallAppButton (beforeinstallprompt / standalone detection)
@@ -95,6 +101,8 @@ public/
 └── icons/                      # Branded SVG + PNG icons (72..512, maskable 192/512, apple-touch-icon 180)
 
 lib/
+├── analytics.ts                # Typed GA4 event helper (trackEvent), domain extractor, /w/[slug] path sanitizer, Consent Mode v2 helpers
+├── constants.ts                # Shared repository URLs (GITHUB_REPO_URL, GITHUB_CONTRIBUTING_URL)
 ├── supabase/                   # client.ts (browser), server.ts (RSC/Actions), middleware.ts (session/auth guard)
 ├── validations/
 │   ├── wish.ts                 # Zod schema (wishFormSchema), UUID check, DB payload mapper
@@ -148,7 +156,7 @@ types/
 
 - `middleware.ts` delegates to `updateSession()` in `lib/supabase/middleware.ts`.
 - Uses `supabase.auth.getUser()` on the server (never `getSession()`).
-- **Public routes:** `/` (product landing page), `/login`, `/offline`, `/auth/*`, `/w/<slug>` (including `/w/<slug>/opengraph-image`), `/api/public/*` (note: `/share` itself is protected; `manifest.json`, `sw.js`, and static assets bypass middleware).
+- **Public routes:** `/` (product landing page), `/privacy`, `/login`, `/offline`, `/auth/*`, `/w/<slug>` (including `/w/<slug>/opengraph-image`), `/api/public/*` (note: `/share` itself is protected; `manifest.json`, `sw.js`, and static assets bypass middleware).
 - Unauthenticated requests to `/api/*` receive `401` JSON; page requests redirect to `/login` (with `?next=`).
 - Authenticated users visiting `/login` redirect to `/list`.
 
@@ -170,6 +178,8 @@ types/
 - Installable PWA via `@serwist/next` (`app/sw.ts`, `public/manifest.json`, `public/icons/*`, `/offline` fallback, and `InstallAppButton` in Sidebar and mobile Header)
 - Public product landing page at `/` with auth-aware CTA (`Start your wishlist` → `/login` vs. `Open my wishlist` → `/list`), live interactive `/list` category-filter preview, `/add` link auto-fill demo, `/share` privacy-toggle live preview, and PWA capability highlights
 - Accessibility & Lighthouse polish (skip-to-content link, `<main>` landmark, global `:focus-visible` accent rings, WCAG AA muted-text contrast improvements, Escape-key modal close, `decoding="async"` on images)
+- Open-source GitHub links (landing header "Star on GitHub" pill, "Built in the open" section with View on GitHub & Contribute buttons, landing footer GitHub link, and Settings About/GitHub section)
+- Privacy-first Google Analytics 4 (`@next/third-parties/google`, production-only via `NEXT_PUBLIC_GA_ID`, Google Consent Mode v2 dark-themed banner defaulting `analytics_storage` to `"denied"`, `/privacy` page with consent toggle, sanitized `/w/[slug]` page views, and typed custom events across auth, wishes, autofill, sharing, comments, PWA, and GitHub links)
 
 ### Planned / Placeholder
 - Optional future enhancements (push notifications, gift-claiming, or multi-wishlist support)
@@ -199,3 +209,4 @@ types/
 - **2026-12-11:** Renamed the app brand from **WishNest** to **Pinlist** across all app routes, metadata, OpenGraph images, landing page components, sidebar, PWA manifest/install prompts, share messages, `plan.md`, and `context.md`.
 - **2026-12-14:** Enhanced image uploading with clear drag-and-drop dropzones, drop-to-replace overlays, and clipboard paste support in `PhotoUploadField`, added drag-and-drop avatar upload in `SettingsClient`, and updated `LoginForm`'s default post-login redirect to `/list`.
 - **2026-12-17:** Fixed URL extraction reliability in `lib/link-preview.ts` and `components/wishes/WishForm.tsx` — raised HTML read cap to 3 MB (fixing Flipkart JSON-LD truncation), added `cache: "no-store"`, increased timeout to 10s and redirect limit to 6, improved currency/fallback price detection and anti-bot interstitial filtering, added bare-domain and mobile share-text URL extraction on paste, and fixed the `onChange` race that cleared the loading state on re-paste.
+- **2026-12-22:** Added open-source GitHub links across the landing page (header "Star on GitHub" pill, "Built in the open" section, footer) and `/settings`, plus privacy-first Google Analytics 4 via `@next/third-parties` with Google Consent Mode v2 (`CookieConsentBanner`, `/privacy` page + middleware access), sanitized `/w/[slug]` page tracking, and typed custom events in `lib/analytics.ts`.

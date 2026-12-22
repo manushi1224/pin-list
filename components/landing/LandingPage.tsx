@@ -6,8 +6,12 @@ import {
   Keyboard,
   Lock,
   Smartphone,
+  Star,
   Wallet,
 } from "lucide-react";
+import TrackedGitHubLink from "@/components/common/TrackedGitHubLink";
+import GitHubIcon from "@/components/icons/GitHubIcon";
+import { GITHUB_CONTRIBUTING_URL, GITHUB_REPO_URL } from "@/lib/constants";
 import { PRIORITY_CONFIG, getPillTextColor } from "@/lib/wishes";
 import HeroWishlistPreview from "./HeroWishlistPreview";
 import LinkAutofillPreview from "./LinkAutofillPreview";
@@ -110,6 +114,17 @@ export default function LandingPage({ isAuthenticated }: LandingPageProps) {
             >
               Install app
             </a>
+            <TrackedGitHubLink
+              href={GITHUB_REPO_URL}
+              location="landing_header"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-card px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors duration-150 hover:border-accent/40 hover:bg-card-hover hover:text-white active:scale-[0.98]"
+            >
+              <Star
+                aria-hidden="true"
+                className="h-3.5 w-3.5 fill-accent text-accent"
+              />
+              <span>Star on GitHub</span>
+            </TrackedGitHubLink>
           </nav>
 
           <div className="flex items-center gap-3">
@@ -428,6 +443,43 @@ export default function LandingPage({ isAuthenticated }: LandingPageProps) {
             </div>
           </div>
         </section>
+
+        {/* Section 7 — Open Source */}
+        <section className="pb-16 sm:pb-24">
+          <div className="mx-auto max-w-6xl px-5 sm:px-6 lg:px-8">
+            <div className="flex flex-col items-start justify-between gap-6 rounded-3xl bg-card p-8 sm:p-10 md:flex-row md:items-center">
+              <div className="max-w-xl space-y-2.5">
+                <h2 className="font-display text-3xl leading-[1.05] text-white sm:text-4xl">
+                  Built in the open
+                </h2>
+                <p className="text-sm leading-relaxed text-zinc-300 sm:text-base">
+                  <span translate="no">Pinlist</span> is open source — explore
+                  the code, report an issue, or contribute a pull request to
+                  help make it better for everyone.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <TrackedGitHubLink
+                  href={GITHUB_REPO_URL}
+                  location="landing_open_source"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-accent px-6 py-2.5 text-sm font-semibold text-accent-foreground transition-colors duration-150 hover:bg-accent-hover active:scale-[0.98]"
+                >
+                  <GitHubIcon className="h-4 w-4 shrink-0" />
+                  <span>View on GitHub</span>
+                </TrackedGitHubLink>
+
+                <TrackedGitHubLink
+                  href={GITHUB_CONTRIBUTING_URL}
+                  location="landing_contribute"
+                  className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-white/15 px-6 py-2.5 text-sm font-medium text-white transition-colors duration-150 hover:border-white/30 hover:bg-white/[0.06] active:scale-[0.98]"
+                >
+                  Contribute
+                </TrackedGitHubLink>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
 
       {/* Minimal Footer */}
@@ -475,6 +527,20 @@ export default function LandingPage({ isAuthenticated }: LandingPageProps) {
             >
               Install app
             </a>
+            <Link
+              href="/privacy"
+              className="transition-colors duration-150 hover:text-white"
+            >
+              Privacy
+            </Link>
+            <TrackedGitHubLink
+              href={GITHUB_REPO_URL}
+              location="landing_footer"
+              className="inline-flex items-center gap-1.5 transition-colors duration-150 hover:text-white"
+            >
+              <GitHubIcon className="h-4 w-4 shrink-0" />
+              <span>GitHub</span>
+            </TrackedGitHubLink>
           </nav>
         </div>
       </footer>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
@@ -12,6 +12,7 @@ import {
   Send,
   X,
 } from "lucide-react";
+import { trackEvent } from "@/lib/analytics";
 import {
   PRIORITY_CONFIG,
   formatPrice,
@@ -68,6 +69,14 @@ export default function PublicWishlistClient({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const hasTrackedViewRef = useRef(false);
+
+  // Track anonymous share page view (never sends slug or owner name)
+  useEffect(() => {
+    if (hasTrackedViewRef.current) return;
+    hasTrackedViewRef.current = true;
+    trackEvent("share_page_viewed");
+  }, []);
 
   // Allow keyboard users to close the comments modal with the Escape key
   useEffect(() => {
@@ -152,6 +161,7 @@ export default function PublicWishlistClient({
         [activeCommentWish.id]: [...(prev[activeCommentWish.id] ?? []), newComment],
       }));
       setCommentBody("");
+      trackEvent("comment_posted");
       toast.success("Comment posted!");
     } catch {
       const message = "Network error. Please try again.";

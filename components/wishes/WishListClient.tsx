@@ -36,6 +36,7 @@ import {
 import DeleteWishModal from "@/components/wishes/DeleteWishModal";
 import SortableWishCard from "@/components/wishes/SortableWishCard";
 import WishCommentsModal from "@/components/wishes/WishCommentsModal";
+import { trackEvent } from "@/lib/analytics";
 import {
   PRIORITY_CONFIG,
   formatTotalBudget,
@@ -292,6 +293,10 @@ export default function WishListClient({
       setWishes(previousWishes);
       toast.error(result.error);
       return;
+    }
+
+    if (nextStatus === "got") {
+      trackEvent("wish_marked_got");
     }
 
     toast.success(

@@ -50,6 +50,7 @@ export async function updateSession(request: NextRequest) {
   const isLoginPage = pathname === "/login";
   // Public routes that anyone can visit without signing in:
   // - / (public product landing page)
+  // - /privacy (public privacy & analytics disclosure page)
   // - /offline (PWA offline fallback)
   // - /auth/* (OAuth & email callbacks)
   // - /w/<slug> (public shared wishlist pages + OpenGraph image)
@@ -57,6 +58,7 @@ export async function updateSession(request: NextRequest) {
   // Note: /share itself is private and requires login.
   const isPublicRoute =
     pathname === "/" ||
+    pathname === "/privacy" ||
     pathname === "/offline" ||
     pathname.startsWith("/auth") ||
     pathname.startsWith("/w/") ||

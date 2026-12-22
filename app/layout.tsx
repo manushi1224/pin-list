@@ -1,6 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { Anton, Inter } from "next/font/google";
+import Script from "next/script";
+import { GoogleAnalytics } from "@next/third-parties/google";
 import { Toaster } from "sonner";
+import AnalyticsRouteTracker from "@/components/analytics/AnalyticsRouteTracker";
+import CookieConsentBanner from "@/components/analytics/CookieConsentBanner";
+import { ANALYTICS_CONSENT_STORAGE_KEY } from "@/lib/analytics";
 import "./globals.css";
 
 // Display font for headings (Anton only has weight 400)
@@ -65,6 +70,41 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Only load Google Analytics in production when NEXT_PUBLIC_GA_ID is configured
+  const gaId =
+    process.env.NODE_ENV === "production"
+      ? process.env.NEXT_PUBLIC_GA_ID?.trim() || undefined
+      : undefined;
+
+  const consentInitScript = `
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){window.dataLayer.push(arguments);}
+    gtag('consent', 'default', {
+      analytics_storage: 'denied',
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied',
+      wait_for_update: 500
+    });
+    try {
+      var savedConsent = window.localStorage.getItem('${ANALYTICS_CONSENT_STORAGE_KEY}');
+      if (savedConsent === 'granted') {
+        gtag('consent', 'update', { analytics_storage: 'granted' });
+      }
+    } catch (e) {}
+    var rawPath = window.location.pathname || '/';
+    var isSharePage = /^\\/w\\/[^/]+/.test(rawPath);
+    var sanitizedPath = isSharePage ? '/w/[slug]' : rawPath;
+    var pageDefaults = {
+      page_path: sanitizedPath,
+      page_location: window.location.origin + sanitizedPath
+    };
+    if (isSharePage) {
+      pageDefaults.page_title = 'Shared Wishlist | Pinlist';
+    }
+    gtag('set', pageDefaults);
+  `;
+
   return (
     <html lang="en" className={`${anton.variable} ${inter.variable} dark`}>
       <body className="min-h-screen bg-background font-sans text-white antialiased">
@@ -82,6 +122,18 @@ export default function RootLayout({
             },
           }}
         />
+        {gaId && (
+          <>
+            <Script
+              id="ga-consent-default"
+              strategy="beforeInteractive"
+              dangerouslySetInnerHTML={{ __html: consentInitScript }}
+            />
+            <GoogleAnalytics gaId={gaId} />
+            <AnalyticsRouteTracker />
+            <CookieConsentBanner enabled={true} />
+          </>
+        )}
       </body>
     </html>
   );

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { trackEvent } from "@/lib/analytics";
 import { createClient } from "@/lib/supabase/client";
 
 type AuthMode = "login" | "signup";
@@ -91,6 +92,8 @@ export default function LoginForm({
           return;
         }
 
+        trackEvent("login", { method: "email" });
+
         // Refresh so Server Components and middleware see the new session cookie
         router.replace(safeNext);
         router.refresh();
@@ -129,6 +132,8 @@ export default function LoginForm({
           );
           return;
         }
+
+        trackEvent("sign_up", { method: "email" });
 
         // If Supabase returned a session right away (email confirmation disabled)
         if (data.session) {
