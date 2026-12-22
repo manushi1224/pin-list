@@ -33,11 +33,11 @@ const config: Config = {
 
         // 5 Priority level colors
         priority: {
-          "need-it-badly": "#EF4444", // 🔥 Fiery red
-          "want-so-bad": "#F97316",   // 😍 Warm orange
-          "would-be-nice": "#F5C842", // 🙂 Yellow
-          "just-a-wish": "#38BDF8",   // ✨ Sky blue
-          "dream-big": "#EC6B8B",     // 🌸 Warm rose
+          "need-it-badly": "#EF4444", // Fiery red
+          "want-so-bad": "#F97316",   // Warm orange
+          "would-be-nice": "#F5C842", // Yellow
+          "just-a-wish": "#38BDF8",   // Sky blue
+          "dream-big": "#EC6B8B",     // Warm rose
         },
       },
       backgroundImage: {

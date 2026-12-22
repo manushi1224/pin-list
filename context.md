@@ -35,6 +35,7 @@
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 - `NEXT_PUBLIC_SITE_URL` *(optional — used for absolute OpenGraph preview URLs; falls back to `VERCEL_URL` or `http://localhost:3000`)*
 - `NEXT_PUBLIC_GA_ID` *(optional — GA4 Measurement ID; only loads in production when set)*
+- `MICROLINK_API_KEY` *(optional, server-side only — Microlink Pro API key used as fallback for `/api/link-preview` when shops block cloud server IPs)*
 
 ---
 
@@ -51,7 +52,7 @@ app/
 ├── login/page.tsx              # Sign-in page
 ├── auth/callback/route.ts      # Supabase OAuth / magic-link auth callback handler
 ├── api/
-│   ├── link-preview/route.ts   # POST endpoint for server-side URL metadata extraction (SSRF-protected)
+│   ├── link-preview/route.ts   # POST endpoint for server-side URL metadata extraction (SSRF-protected, maxDuration = 30)
 │   └── public/
 │       └── comments/route.ts   # Public POST endpoint for visitor comments (IP rate limit + Zod + honeypot)
 ├── w/[slug]/                   # Public shared wishlist viewer (no login required)
@@ -93,6 +94,7 @@ components/
 ├── pwa/                        # InstallAppButton (beforeinstallprompt / standalone detection)
 ├── settings/                   # SettingsClient
 ├── share/                      # ShareClient, PublicWishlistClient
+├── ui/                         # CategoryIcon, PriorityIcon (Lucide icons with legacy DB emoji mapping)
 └── wishes/                     # WishCard, SortableWishCard, WishForm, WishFormSkeleton, WishListClient,
                                 # WishListSkeleton, PriorityPicker, PhotoUploadField, DeleteWishModal, WishCommentsModal
 
@@ -109,7 +111,7 @@ lib/
 │   ├── settings.ts             # Zod schemas & presets for profile, currency, and custom categories
 │   └── share.ts                # Zod schemas for share settings & public comments, random slug generator
 ├── image-compression.ts        # Client-side photo compression before upload
-├── link-preview.ts             # Server-side HTML/JSON-LD/OG/Twitter metadata fetcher with SSRF protection
+├── link-preview.ts             # Server-side HTML/JSON-LD/OG/Twitter metadata fetcher with SSRF protection and Microlink Pro fallback
 ├── public-share.ts             # Server-side loader for /w/[slug] (enforces hide_prices on the server)
 ├── rate-limit.ts               # Zero-cost in-memory per-IP sliding-window rate limiter for comments
 ├── storage.ts                  # Supabase Storage helpers (wish-images bucket path extraction)
@@ -169,8 +171,8 @@ types/
 - Wishlist display (`/list`) with status toggling (`wanted` / `got`), deletion (with modal confirmation and Storage cleanup), custom category filter chips (including Uncategorized), and drag-to-reorder within the same priority (`@dnd-kit` + `wishes.position`)
 - Add wish (`/add`) and edit wish (`/wish/[id]/edit`) with Zod validation and priority picker
 - Photo upload with client-side compression and Supabase Storage (`wish-images`)
-- Link auto-fill (`POST /api/link-preview`) with SSRF protection, 10s timeout, 3 MB HTML limit, `cache: "no-store"`, up to 6 redirects, bare-URL/share-text normalization, and JSON-LD / Open Graph / Twitter Card / HTML fallback parsing
-- Settings page (`/settings`) with profile name/avatar upload & editing, default currency selector (`INR`, `USD`, `EUR`, `GBP`), custom category CRUD (emoji + color picker, reassigning deleted category wishes to Uncategorized), and logout
+- Link auto-fill (`POST /api/link-preview`, `maxDuration = 30`) with SSRF protection, primary direct fetcher (10s timeout, 3 MB HTML limit, `cache: "no-store"`, up to 6 redirects, JSON-LD / Open Graph / Twitter Card / HTML fallback parsing), Microlink Pro fallback (`https://pro.microlink.io`, 15s timeout, server-side `MICROLINK_API_KEY`) on timeouts, errors, blocked HTTP statuses (`403`/`429`/`503`/`529`), CAPTCHA/anti-bot pages, or missing usable titles, bare-URL/share-text normalization, and a 32s client timeout guard in `WishForm`
+- Settings page (`/settings`) with profile name/avatar upload & editing, default currency selector (`INR`, `USD`, `EUR`, `GBP`), custom category CRUD (Lucide icon + color picker, reassigning deleted category wishes to Uncategorized), and logout
 - Sonner toast notifications, desktop `"N"` keyboard shortcut to add a wish, and smooth hover/press micro-animations
 - Public wishlist sharing (`/share` management UI with category chips & counts, hide-prices/allow-comments toggles, copy/WhatsApp/mailto sharing, regenerate/disable link)
 - Public read-only wishlist viewer (`/w/[slug]`) with owner header, server-enforced `hide_prices`, dynamic OpenGraph preview image (`/w/[slug]/opengraph-image`), and rate-limited visitor comments (`POST /api/public/comments`) visible & deletable in the owner's `/list`
@@ -209,4 +211,6 @@ types/
 - **2026-12-11:** Renamed the app brand from **WishNest** to **Pinlist** across all app routes, metadata, OpenGraph images, landing page components, sidebar, PWA manifest/install prompts, share messages, `plan.md`, and `context.md`.
 - **2026-12-14:** Enhanced image uploading with clear drag-and-drop dropzones, drop-to-replace overlays, and clipboard paste support in `PhotoUploadField`, added drag-and-drop avatar upload in `SettingsClient`, and updated `LoginForm`'s default post-login redirect to `/list`.
 - **2026-12-17:** Fixed URL extraction reliability in `lib/link-preview.ts` and `components/wishes/WishForm.tsx` — raised HTML read cap to 3 MB (fixing Flipkart JSON-LD truncation), added `cache: "no-store"`, increased timeout to 10s and redirect limit to 6, improved currency/fallback price detection and anti-bot interstitial filtering, added bare-domain and mobile share-text URL extraction on paste, and fixed the `onChange` race that cleared the loading state on re-paste.
+- **2026-12-17:** Added a Microlink Pro fallback for `/api/link-preview` on Vercel (`lib/link-preview.ts`, `app/api/link-preview/route.ts`, `components/wishes/WishForm.tsx`, `.env.local.example`) — keeps the SSRF-checked direct fetcher primary and falls back to `https://pro.microlink.io` (15s timeout, `x-api-key` from server-only `MICROLINK_API_KEY`, `cache: "no-store"`) only for validated public URLs on timeouts, errors, blocked statuses (`403`/`429`/`503`/`529`), CAPTCHA/anti-bot pages, or missing usable titles; filters block-page titles/images while preserving valid primary fields, adds structured logs without keys or query strings, sets route `maxDuration = 30`, and adds a 32s client timeout guard in `WishForm`.
+- **2026-12-17:** Replaced all UI emojis with Lucide icons — added shared `CategoryIcon` and `PriorityIcon` components (`components/ui/CategoryIcon.tsx`, `components/ui/PriorityIcon.tsx`), replaced the Settings category emoji picker with a 24-icon Lucide grid (`CATEGORY_ICON_OPTIONS` + `normalizeCategoryIcon` mapping legacy DB emojis seamlessly without breaking existing Supabase rows), updated category/priority indicators across `WishListClient`, `WishCard`, `PriorityPicker`, `WishForm`, `ShareClient`, `PublicWishlistClient`, `SettingsClient`, `app/w/[slug]/opengraph-image.tsx`, and `supabase/schema.sql`.
 - **2026-12-22:** Added open-source GitHub links across the landing page (header "Star on GitHub" pill, "Built in the open" section, footer) and `/settings`, plus privacy-first Google Analytics 4 via `@next/third-parties` with Google Consent Mode v2 (`CookieConsentBanner`, `/privacy` page + middleware access), sanitized `/w/[slug]` page tracking, and typed custom events in `lib/analytics.ts`.

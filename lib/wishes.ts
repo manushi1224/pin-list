@@ -7,9 +7,11 @@ export interface WishWithCategory extends Wish {
 
 export type SortOption = "priority" | "price_asc" | "price_desc" | "newest";
 
+export type PriorityIconId = "flame" | "heart" | "smile" | "sparkles" | "rainbow";
+
 export interface PriorityMeta {
   label: string;
-  emoji: string;
+  icon: PriorityIconId;
   color: string;
   rank: number; // Lower rank = higher urgency (used for sorting)
 }
@@ -18,31 +20,31 @@ export interface PriorityMeta {
 export const PRIORITY_CONFIG: Record<WishPriority, PriorityMeta> = {
   need_it_badly: {
     label: "Need it badly",
-    emoji: "🔥",
+    icon: "flame",
     color: "#EF4444",
     rank: 1,
   },
   want_so_bad: {
     label: "Want it so bad",
-    emoji: "😍",
+    icon: "heart",
     color: "#F97316",
     rank: 2,
   },
   would_be_nice: {
     label: "Would be nice",
-    emoji: "🙂",
+    icon: "smile",
     color: "#F5C842",
     rank: 3,
   },
   just_a_wish: {
     label: "Just a wish",
-    emoji: "✨",
+    icon: "sparkles",
     color: "#38BDF8",
     rank: 4,
   },
   dream_big: {
     label: "Dream big",
-    emoji: "🌈",
+    icon: "rainbow",
     color: "#EC6B8B",
     rank: 5,
   },

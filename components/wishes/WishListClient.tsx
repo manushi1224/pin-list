@@ -33,6 +33,7 @@ import {
   reorderWishes,
   toggleWishStatus,
 } from "@/app/(app)/list/actions";
+import CategoryIcon from "@/components/ui/CategoryIcon";
 import DeleteWishModal from "@/components/wishes/DeleteWishModal";
 import SortableWishCard from "@/components/wishes/SortableWishCard";
 import WishCommentsModal from "@/components/wishes/WishCommentsModal";
@@ -382,11 +383,10 @@ export default function WishListClient({
               type="button"
               onClick={() => setSelectedCategoryId("all")}
               aria-pressed={selectedCategoryId === "all"}
-              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-150 active:scale-95 sm:text-sm ${
-                selectedCategoryId === "all"
+              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-150 active:scale-95 sm:text-sm ${selectedCategoryId === "all"
                   ? "bg-accent text-accent-foreground shadow-sm"
                   : "bg-black/25 text-white/90 backdrop-blur-md hover:bg-black/40 hover:text-white"
-              }`}
+                }`}
             >
               All
             </button>
@@ -399,16 +399,16 @@ export default function WishListClient({
                   type="button"
                   onClick={() => setSelectedCategoryId(category.id)}
                   aria-pressed={isActive}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs transition-all duration-150 active:scale-95 sm:text-sm ${
-                    isActive
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs transition-all duration-150 active:scale-95 sm:text-sm ${isActive
                       ? "bg-accent font-semibold text-accent-foreground shadow-sm"
                       : "bg-black/25 font-normal text-white/90 backdrop-blur-md hover:bg-black/40 hover:text-white"
-                  }`}
+                    }`}
                 >
+                  <CategoryIcon
+                    icon={category.emoji}
+                    className="h-3.5 w-3.5 shrink-0"
+                  />
                   <span>{category.name}</span>
-                  <span aria-hidden="true" className="text-[13px] leading-none">
-                    {category.emoji}
-                  </span>
                 </button>
               );
             })}
@@ -418,11 +418,10 @@ export default function WishListClient({
                 type="button"
                 onClick={() => setSelectedCategoryId(UNCATEGORIZED_FILTER_ID)}
                 aria-pressed={selectedCategoryId === UNCATEGORIZED_FILTER_ID}
-                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs transition-all duration-150 active:scale-95 sm:text-sm ${
-                  selectedCategoryId === UNCATEGORIZED_FILTER_ID
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs transition-all duration-150 active:scale-95 sm:text-sm ${selectedCategoryId === UNCATEGORIZED_FILTER_ID
                     ? "bg-accent font-semibold text-accent-foreground shadow-sm"
                     : "bg-black/25 font-normal text-white/90 backdrop-blur-md hover:bg-black/40 hover:text-white"
-                }`}
+                  }`}
               >
                 Uncategorized
               </button>
@@ -466,19 +465,17 @@ export default function WishListClient({
                 role="tab"
                 aria-selected={activeStatus === "wanted"}
                 onClick={() => setActiveStatus("wanted")}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-all duration-150 active:scale-[0.98] ${
-                  activeStatus === "wanted"
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-all duration-150 active:scale-[0.98] ${activeStatus === "wanted"
                     ? "bg-white text-background shadow-sm"
                     : "text-zinc-400 hover:text-white"
-                }`}
+                  }`}
               >
                 <span>Wanted</span>
                 <span
-                  className={`tabular-nums ${
-                    activeStatus === "wanted"
+                  className={`tabular-nums ${activeStatus === "wanted"
                       ? "text-background/70"
                       : "text-zinc-500"
-                  }`}
+                    }`}
                 >
                   {wantedCount}
                 </span>
@@ -489,19 +486,17 @@ export default function WishListClient({
                 role="tab"
                 aria-selected={activeStatus === "got"}
                 onClick={() => setActiveStatus("got")}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-all duration-150 active:scale-[0.98] ${
-                  activeStatus === "got"
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-all duration-150 active:scale-[0.98] ${activeStatus === "got"
                     ? "bg-white text-background shadow-sm"
                     : "text-zinc-400 hover:text-white"
-                }`}
+                  }`}
               >
                 <span>Got it</span>
                 <span
-                  className={`tabular-nums ${
-                    activeStatus === "got"
+                  className={`tabular-nums ${activeStatus === "got"
                       ? "text-background/70"
                       : "text-zinc-500"
-                  }`}
+                    }`}
                 >
                   {gotCount}
                 </span>
@@ -536,11 +531,10 @@ export default function WishListClient({
               onClick={handleToggleSearch}
               aria-label="Search wishes"
               aria-expanded={isSearchOpen || Boolean(searchQuery)}
-              className={`flex h-8 w-8 items-center justify-center rounded-full transition-all duration-150 active:scale-95 ${
-                isSearchOpen || searchQuery
+              className={`flex h-8 w-8 items-center justify-center rounded-full transition-all duration-150 active:scale-95 ${isSearchOpen || searchQuery
                   ? "bg-white text-background"
                   : "bg-card text-zinc-400 hover:bg-card-hover hover:text-white"
-              }`}
+                }`}
             >
               <Search className="h-3.5 w-3.5" />
             </button>

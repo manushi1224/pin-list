@@ -24,6 +24,7 @@ import {
   updateProfileSettings,
 } from "@/app/(app)/settings/actions";
 import GitHubIcon from "@/components/icons/GitHubIcon";
+import CategoryIcon from "@/components/ui/CategoryIcon";
 import { trackEvent } from "@/lib/analytics";
 import { GITHUB_REPO_URL } from "@/lib/constants";
 import { compressImageFile } from "@/lib/image-compression";
@@ -32,8 +33,11 @@ import { createClient } from "@/lib/supabase/client";
 import { getPillTextColor } from "@/lib/wishes";
 import {
   CATEGORY_COLORS,
-  CATEGORY_EMOJIS,
+  CATEGORY_ICON_OPTIONS,
+  DEFAULT_CATEGORY_ICON,
   SETTINGS_CURRENCIES,
+  normalizeCategoryIcon,
+  type CategoryIconId,
   type SettingsCurrencyCode,
 } from "@/lib/validations/settings";
 import type { Category } from "@/types/database";
@@ -95,7 +99,9 @@ export default function SettingsClient({
     null
   );
   const [catName, setCatName] = useState("");
-  const [catEmoji, setCatEmoji] = useState<string>(CATEGORY_EMOJIS[0]);
+  const [catIcon, setCatIcon] = useState<CategoryIconId>(
+    CATEGORY_ICON_OPTIONS[0].id
+  );
   const [catColor, setCatColor] = useState<string>(CATEGORY_COLORS[0]);
   const [isSavingCategory, setIsSavingCategory] = useState(false);
 
@@ -233,7 +239,7 @@ export default function SettingsClient({
   function openCreateCategoryForm() {
     setEditingCategoryId(null);
     setCatName("");
-    setCatEmoji(CATEGORY_EMOJIS[0]);
+    setCatIcon(CATEGORY_ICON_OPTIONS[0].id);
     setCatColor(CATEGORY_COLORS[0]);
     setIsCategoryFormOpen(true);
   }
@@ -241,7 +247,7 @@ export default function SettingsClient({
   function openEditCategoryForm(category: Category) {
     setEditingCategoryId(category.id);
     setCatName(category.name);
-    setCatEmoji(category.emoji);
+    setCatIcon(normalizeCategoryIcon(category.emoji));
     setCatColor(category.color);
     setIsCategoryFormOpen(true);
   }
@@ -258,7 +264,7 @@ export default function SettingsClient({
 
     const payload = {
       name: catName.trim(),
-      emoji: catEmoji.trim() || "✨",
+      emoji: catIcon || DEFAULT_CATEGORY_ICON,
       color: catColor,
     };
 
@@ -313,8 +319,7 @@ export default function SettingsClient({
     const moved = result.movedWishesCount ?? 0;
     if (moved > 0) {
       toast.success(
-        `Deleted "${target.name}". Moved ${moved} ${
-          moved === 1 ? "wish" : "wishes"
+        `Deleted "${target.name}". Moved ${moved} ${moved === 1 ? "wish" : "wishes"
         } to Uncategorized.`
       );
     } else {
@@ -371,11 +376,10 @@ export default function SettingsClient({
             onDragOver={handleAvatarDragOver}
             onDragLeave={handleAvatarDragLeave}
             onDrop={handleAvatarDrop}
-            className={`flex items-center gap-4 rounded-2xl border-2 border-dashed p-3.5 transition ${
-              isDraggingAvatar
+            className={`flex items-center gap-4 rounded-2xl border-2 border-dashed p-3.5 transition ${isDraggingAvatar
                 ? "border-accent bg-accent/10"
                 : "border-white/10 bg-card/50 hover:border-white/20"
-            }`}
+              }`}
           >
             <div className="relative h-16 w-16 shrink-0 sm:h-20 sm:w-20">
               {showAvatarImage ? (
@@ -505,20 +509,18 @@ export default function SettingsClient({
                     role="radio"
                     aria-checked={isSelected}
                     onClick={() => setCurrency(item.code)}
-                    className={`flex items-center justify-between rounded-2xl px-4 py-3 text-left transition-all duration-150 active:scale-[0.98] ${
-                      isSelected
+                    className={`flex items-center justify-between rounded-2xl px-4 py-3 text-left transition-all duration-150 active:scale-[0.98] ${isSelected
                         ? "bg-white text-background shadow-sm"
                         : "bg-card text-zinc-200 hover:bg-card-hover hover:text-white"
-                    }`}
+                      }`}
                   >
                     <div>
                       <p className="text-sm font-semibold">
                         {item.symbol} {item.code}
                       </p>
                       <p
-                        className={`text-[11px] ${
-                          isSelected ? "text-background/70" : "text-zinc-400"
-                        }`}
+                        className={`text-[11px] ${isSelected ? "text-background/70" : "text-zinc-400"
+                          }`}
                       >
                         {item.name}
                       </p>
@@ -614,8 +616,8 @@ export default function SettingsClient({
                 }}
                 className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
               >
+                <CategoryIcon icon={catIcon} className="h-3.5 w-3.5 shrink-0" />
                 <span>{catName.trim() || "Category name"}</span>
-                <span>{catEmoji || "✨"}</span>
               </span>
             </div>
 
@@ -639,36 +641,29 @@ export default function SettingsClient({
               />
             </div>
 
-            {/* Emoji Picker */}
+            {/* Icon Picker */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-zinc-400">Emoji</span>
-                <input
-                  type="text"
-                  value={catEmoji}
-                  onChange={(e) => setCatEmoji(e.target.value)}
-                  maxLength={8}
-                  aria-label="Custom emoji"
-                  className="w-16 rounded-xl bg-background px-2 py-1 text-center text-sm text-white focus:outline-none focus:ring-2 focus:ring-accent/80"
-                />
-              </div>
-              <div className="grid grid-cols-8 gap-1.5 sm:grid-cols-12">
-                {CATEGORY_EMOJIS.map((emoji) => {
-                  const selected = catEmoji === emoji;
+              <span className="block text-xs font-medium text-zinc-400">
+                Icon
+              </span>
+              <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-12">
+                {CATEGORY_ICON_OPTIONS.map((option) => {
+                  const selected = catIcon === option.id;
                   return (
                     <button
-                      key={emoji}
+                      key={option.id}
                       type="button"
-                      onClick={() => setCatEmoji(emoji)}
-                      aria-label={`Select emoji ${emoji}`}
+                      onClick={() => setCatIcon(option.id)}
+                      title={option.label}
+                      aria-label={`Select ${option.label} icon`}
                       aria-pressed={selected}
-                      className={`flex h-9 items-center justify-center rounded-xl text-base transition-all duration-150 active:scale-95 ${
+                      className={`flex h-9 items-center justify-center rounded-xl transition-all duration-150 active:scale-95 ${
                         selected
-                          ? "bg-white/20 ring-2 ring-accent"
-                          : "bg-background hover:bg-white/[0.08]"
+                          ? "bg-white/20 text-accent ring-2 ring-accent"
+                          : "bg-background text-zinc-300 hover:bg-white/[0.08] hover:text-white"
                       }`}
                     >
-                      {emoji}
+                      <CategoryIcon icon={option.id} className="h-4 w-4" />
                     </button>
                   );
                 })}
@@ -755,8 +750,11 @@ export default function SettingsClient({
                       }}
                       className="inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-0.5 text-xs font-semibold"
                     >
+                      <CategoryIcon
+                        icon={category.emoji}
+                        className="h-3.5 w-3.5 shrink-0"
+                      />
                       <span className="truncate">{category.name}</span>
-                      <span className="shrink-0">{category.emoji}</span>
                     </span>
                     <span className="shrink-0 text-xs tabular-nums text-zinc-500">
                       {wishCount}
@@ -890,8 +888,12 @@ export default function SettingsClient({
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-zinc-300">
               Are you sure you want to delete{" "}
-              <span className="font-semibold text-white">
-                {categoryToDelete.emoji} {categoryToDelete.name}
+              <span className="inline-flex items-center gap-1.5 align-bottom font-semibold text-white">
+                <CategoryIcon
+                  icon={categoryToDelete.emoji}
+                  className="h-3.5 w-3.5 shrink-0 text-accent"
+                />
+                <span>{categoryToDelete.name}</span>
               </span>
               ?
             </p>

@@ -14,9 +14,11 @@ import {
   ExternalLink,
   Link2,
   Loader2,
+  Tag,
   Wand2,
 } from "lucide-react";
 import { createWish, updateWish } from "@/app/(app)/wish/actions";
+import CategoryIcon from "@/components/ui/CategoryIcon";
 import PhotoUploadField from "@/components/wishes/PhotoUploadField";
 import PriorityPicker from "@/components/wishes/PriorityPicker";
 import { extractStoreDomain, trackEvent } from "@/lib/analytics";
@@ -48,6 +50,8 @@ type PreviewStatus = "idle" | "loading" | "success" | "error";
 
 const FRIENDLY_PREVIEW_ERROR =
   "Couldn't read this link, please fill details manually.";
+// Exceeds the route's maxDuration (30s) so primary (10s) + Microlink fallback (15s) can both finish
+const LINK_PREVIEW_CLIENT_TIMEOUT_MS = 32000;
 
 /**
  * Extracts a clean http(s) URL from a pasted string, supporting:
@@ -122,13 +126,13 @@ export default function WishForm({
   )
     ? SUPPORTED_CURRENCIES
     : [
-        {
-          code: initialCurrency,
-          symbol: initialCurrency,
-          label: initialCurrency,
-        },
-        ...SUPPORTED_CURRENCIES,
-      ];
+      {
+        code: initialCurrency,
+        symbol: initialCurrency,
+        label: initialCurrency,
+      },
+      ...SUPPORTED_CURRENCIES,
+    ];
 
   const {
     register,
@@ -160,6 +164,9 @@ export default function WishForm({
   const currencyValue = watch("currency") || "INR";
   const descriptionValue = watch("description") ?? "";
   const nameValue = watch("name") ?? "";
+  const categoryIdValue = watch("category_id") ?? "";
+  const selectedCategory =
+    categories.find((category) => category.id === categoryIdValue) ?? null;
 
   const hasLinkText = linkValue.trim().length > 0;
   const safePreviewUrl = extractCandidateUrl(linkValue);
@@ -230,6 +237,12 @@ export default function WishForm({
     const controller = new AbortController();
     abortControllerRef.current = controller;
 
+    let didTimeout = false;
+    const timeoutId = window.setTimeout(() => {
+      didTimeout = true;
+      controller.abort();
+    }, LINK_PREVIEW_CLIENT_TIMEOUT_MS);
+
     setPreviewStatus("loading");
     setPreviewMessage("Fetching details...");
     setSuggestedLinkImage(null);
@@ -247,6 +260,10 @@ export default function WishForm({
         data?: LinkPreviewData;
         error?: string;
       } | null;
+
+      if (abortControllerRef.current !== controller) {
+        return;
+      }
 
       if (!response.ok || !payload?.ok || !payload.data) {
         trackEvent("link_autofill_failed", {
@@ -330,8 +347,15 @@ export default function WishForm({
         );
       }
     } catch (error) {
-      // Ignore intentional aborts when a newer paste cancels an older request
-      if (error instanceof DOMException && error.name === "AbortError") {
+      // Ignore intentional aborts when a newer paste or unmount cancels an older request
+      if (
+        !didTimeout &&
+        error instanceof DOMException &&
+        error.name === "AbortError"
+      ) {
+        return;
+      }
+      if (abortControllerRef.current !== controller) {
         return;
       }
       trackEvent("link_autofill_failed", {
@@ -339,6 +363,8 @@ export default function WishForm({
       });
       setPreviewStatus("error");
       setPreviewMessage(FRIENDLY_PREVIEW_ERROR);
+    } finally {
+      window.clearTimeout(timeoutId);
     }
   }
 
@@ -464,11 +490,24 @@ export default function WishForm({
             Category:
           </label>
           <div className="relative min-w-[180px] max-w-[260px] flex-1 sm:flex-none">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-300"
+            >
+              {selectedCategory ? (
+                <CategoryIcon
+                  icon={selectedCategory.emoji}
+                  className="h-3.5 w-3.5"
+                />
+              ) : (
+                <Tag className="h-3.5 w-3.5 text-zinc-400" />
+              )}
+            </span>
             <select
               id="wish-category"
               disabled={isSubmitting}
               {...register("category_id")}
-              className="w-full appearance-none rounded-full bg-card py-2 pl-4 pr-9 text-xs font-medium text-white transition hover:bg-card-hover focus:outline-none focus:ring-2 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
+              className="w-full appearance-none rounded-full bg-card py-2 pl-9 pr-9 text-xs font-medium text-white transition hover:bg-card-hover focus:outline-none focus:ring-2 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm"
             >
               <option value="" className="bg-card text-zinc-300">
                 General
@@ -479,7 +518,7 @@ export default function WishForm({
                   value={category.id}
                   className="bg-card text-white"
                 >
-                  {category.name} {category.emoji}
+                  {category.name}
                 </option>
               ))}
             </select>
@@ -564,11 +603,10 @@ export default function WishForm({
                 },
               })}
               onPaste={handleLinkPaste}
-              className={`w-full rounded-2xl bg-card py-3.5 pl-11 pr-4 text-sm text-white placeholder:text-zinc-500 transition focus:bg-[#222227] focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 ${
-                errors.link
-                  ? "ring-2 ring-red-500/70 focus:ring-red-400"
-                  : "focus:ring-accent/80"
-              }`}
+              className={`w-full rounded-2xl bg-card py-3.5 pl-11 pr-4 text-sm text-white placeholder:text-zinc-500 transition focus:bg-[#222227] focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 ${errors.link
+                ? "ring-2 ring-red-500/70 focus:ring-red-400"
+                : "focus:ring-accent/80"
+                }`}
             />
           </div>
 
@@ -629,11 +667,10 @@ export default function WishForm({
             placeholder="e.g. Sony WH-1000XM5 Headphones"
             aria-invalid={Boolean(errors.name)}
             {...register("name")}
-            className={`w-full rounded-2xl bg-card px-4 py-3.5 text-sm text-white placeholder:text-zinc-500 transition focus:bg-[#222227] focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 ${
-              errors.name
-                ? "ring-2 ring-red-500/70 focus:ring-red-400"
-                : "focus:ring-accent/80"
-            }`}
+            className={`w-full rounded-2xl bg-card px-4 py-3.5 text-sm text-white placeholder:text-zinc-500 transition focus:bg-[#222227] focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 ${errors.name
+              ? "ring-2 ring-red-500/70 focus:ring-red-400"
+              : "focus:ring-accent/80"
+              }`}
           />
           {errors.name && (
             <p role="alert" className="text-xs font-medium text-red-400">
@@ -662,11 +699,10 @@ export default function WishForm({
             placeholder="Color, size, edition, or a note for friends..."
             aria-invalid={Boolean(errors.description)}
             {...register("description")}
-            className={`w-full resize-none rounded-2xl bg-card px-4 py-3.5 text-sm text-white placeholder:text-zinc-500 transition focus:bg-[#222227] focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 ${
-              errors.description
-                ? "ring-2 ring-red-500/70 focus:ring-red-400"
-                : "focus:ring-accent/80"
-            }`}
+            className={`w-full resize-none rounded-2xl bg-card px-4 py-3.5 text-sm text-white placeholder:text-zinc-500 transition focus:bg-[#222227] focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 ${errors.description
+              ? "ring-2 ring-red-500/70 focus:ring-red-400"
+              : "focus:ring-accent/80"
+              }`}
           />
           {errors.description && (
             <p role="alert" className="text-xs font-medium text-red-400">
@@ -701,11 +737,10 @@ export default function WishForm({
                 placeholder="0"
                 aria-invalid={Boolean(errors.price)}
                 {...register("price")}
-                className={`w-full rounded-2xl bg-card py-3.5 pl-10 pr-4 text-sm tabular-nums text-white placeholder:text-zinc-500 transition focus:bg-[#222227] focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 ${
-                  errors.price
-                    ? "ring-2 ring-red-500/70 focus:ring-red-400"
-                    : "focus:ring-accent/80"
-                }`}
+                className={`w-full rounded-2xl bg-card py-3.5 pl-10 pr-4 text-sm tabular-nums text-white placeholder:text-zinc-500 transition focus:bg-[#222227] focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60 ${errors.price
+                  ? "ring-2 ring-red-500/70 focus:ring-red-400"
+                  : "focus:ring-accent/80"
+                  }`}
               />
             </div>
             {errors.price && (

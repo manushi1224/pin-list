@@ -1,5 +1,6 @@
 "use client";
 
+import PriorityIcon from "@/components/ui/PriorityIcon";
 import { PRIORITY_CONFIG } from "@/lib/wishes";
 import { WISH_PRIORITIES } from "@/lib/validations/wish";
 import type { WishPriority } from "@/types/database";
@@ -36,16 +37,14 @@ export default function PriorityPicker({
               aria-checked={isSelected}
               disabled={disabled}
               onClick={() => onChange(priorityKey)}
-              className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-medium transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 ${
-                isSelected
+              className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-medium transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 ${isSelected
                   ? "bg-white font-semibold text-background shadow-sm"
                   : "bg-card text-zinc-300 hover:bg-card-hover hover:text-white"
-              }`}
+                }`}
             >
-              <span
-                aria-hidden="true"
-                style={{ backgroundColor: meta.color }}
-                className="h-2 w-2 shrink-0 rounded-full"
+              <PriorityIcon
+                priority={priorityKey}
+                className="h-3.5 w-3.5 shrink-0"
               />
               <span>{meta.label}</span>
             </button>

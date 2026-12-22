@@ -32,12 +32,12 @@ create table public.profiles (
   created_at timestamptz not null default now()
 );
 
--- Categories: User-owned wish groupings (colored pills with emoji)
+-- Categories: User-owned wish groupings (colored pills with Lucide icon ID)
 create table public.categories (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   name text not null,
-  emoji text not null default '✨',
+  emoji text not null default 'sparkles',
   color text not null default '#F5C842',
   created_at timestamptz not null default now()
 );
@@ -321,12 +321,12 @@ begin
   -- 2. Seed 6 default categories for the new user
   insert into public.categories (user_id, name, emoji, color)
   values
-    (new.id, 'Home',              '🏠', '#F97316'),
-    (new.id, 'Electronics',       '💻', '#3B82F6'),
-    (new.id, 'Books',             '📚', '#10B981'),
-    (new.id, 'Clothes and shoes', '👟', '#EC4899'),
-    (new.id, 'Creativity',        '🎨', '#A855F7'),
-    (new.id, 'Food',              '🍜', '#F59E0B');
+    (new.id, 'Home',              'home',       '#F97316'),
+    (new.id, 'Electronics',       'laptop',     '#3B82F6'),
+    (new.id, 'Books',             'book-open',  '#10B981'),
+    (new.id, 'Clothes and shoes', 'footprints', '#EC4899'),
+    (new.id, 'Creativity',        'palette',    '#A855F7'),
+    (new.id, 'Food',              'utensils',   '#F59E0B');
 
   return new;
 end;

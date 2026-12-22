@@ -13,6 +13,8 @@ import {
   RotateCcw,
   Trash2,
 } from "lucide-react";
+import CategoryIcon from "@/components/ui/CategoryIcon";
+import PriorityIcon from "@/components/ui/PriorityIcon";
 import {
   PRIORITY_CONFIG,
   formatPrice,
@@ -79,13 +81,11 @@ export default function WishCard({
 
   return (
     <article
-      className={`group relative flex h-full flex-row gap-3.5 rounded-2xl bg-card p-3 transition-all duration-200 motion-reduce:transition-none motion-reduce:transform-none sm:flex-col sm:gap-0 sm:p-0 ${
-        isDragging
+      className={`group relative flex h-full flex-row gap-3.5 rounded-2xl bg-card p-3 transition-all duration-200 motion-reduce:transition-none motion-reduce:transform-none sm:flex-col sm:gap-0 sm:p-0 ${isDragging
           ? "z-40 bg-[#242429] shadow-2xl shadow-black/70 ring-2 ring-accent/70"
           : "hover:-translate-y-0.5 hover:bg-[#232328] hover:shadow-xl hover:shadow-black/35"
-      } ${isBusy ? "pointer-events-none opacity-60" : ""} ${
-        menuOpen ? "z-30" : isDragging ? "z-40" : "z-0"
-      }`}
+        } ${isBusy ? "pointer-events-none opacity-60" : ""} ${menuOpen ? "z-30" : isDragging ? "z-40" : "z-0"
+        }`}
     >
       {/* Thumbnail image (crisp square on mobile like reference, 4:3 on desktop grid) */}
       <div className="relative h-[84px] w-[84px] shrink-0 overflow-hidden rounded-xl bg-zinc-900 sm:h-44 sm:w-full sm:rounded-b-none sm:rounded-t-2xl">
@@ -98,9 +98,8 @@ export default function WishCard({
             decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImageFailed(true)}
-            className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:transform-none ${
-              isGot ? "opacity-70 grayscale-[35%]" : ""
-            }`}
+            className={`h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:transform-none ${isGot ? "opacity-70 grayscale-[35%]" : ""
+              }`}
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-zinc-900/90">
@@ -129,8 +128,12 @@ export default function WishCard({
                     backgroundColor: wish.category.color,
                     color: getPillTextColor(wish.category.color),
                   }}
-                  className="inline-flex max-w-full items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold leading-tight"
+                  className="inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold leading-tight"
                 >
+                  <CategoryIcon
+                    icon={wish.category.emoji}
+                    className="h-3 w-3 shrink-0"
+                  />
                   <span className="truncate">{wish.category.name}</span>
                 </span>
               ) : (
@@ -150,11 +153,10 @@ export default function WishCard({
           {/* Wish name (1 line truncated) */}
           <h3
             title={wish.name}
-            className={`truncate font-sans text-[15px] font-medium leading-snug tracking-normal ${
-              isGot
+            className={`truncate font-sans text-[15px] font-medium leading-snug tracking-normal ${isGot
                 ? "text-zinc-400 line-through decoration-zinc-500"
                 : "text-white"
-            }`}
+              }`}
           >
             {wish.name}
           </h3>
@@ -167,16 +169,15 @@ export default function WishCard({
           )}
         </div>
 
-        {/* Quiet footer row: subtle priority dot + unobtrusive actions */}
+        {/* Quiet footer row: priority icon + unobtrusive actions */}
         <div className="flex items-center justify-between gap-2 pt-0.5">
           <span
             title={priority.label}
             className="inline-flex min-w-0 items-center gap-1.5 text-[11px] text-zinc-400"
           >
-            <span
-              aria-hidden="true"
-              style={{ backgroundColor: priority.color }}
-              className="h-1.5 w-1.5 shrink-0 rounded-full"
+            <PriorityIcon
+              priority={wish.priority}
+              className="h-3 w-3 shrink-0"
             />
             <span className="truncate">{priority.label}</span>
           </span>
@@ -186,9 +187,8 @@ export default function WishCard({
               <button
                 type="button"
                 onClick={() => onOpenComments(wish)}
-                title={`View ${commentCount} friend ${
-                  commentCount === 1 ? "comment" : "comments"
-                }`}
+                title={`View ${commentCount} friend ${commentCount === 1 ? "comment" : "comments"
+                  }`}
                 aria-label={`View ${commentCount} comments on ${wish.name}`}
                 className="inline-flex h-7 items-center gap-1 rounded-full bg-accent/15 px-2 text-[11px] font-semibold text-accent transition-all duration-150 hover:bg-accent/25 active:scale-95"
               >
