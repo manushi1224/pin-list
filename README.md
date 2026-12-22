@@ -1,3 +1,6 @@
+
+https://github.com/user-attachments/assets/247f75fa-8d4a-4a52-a1f7-0f5d75e55895
+
 # Pinlist
 
 Pinlist is a personal wishlist application for saving, organizing, and sharing the things you want. Create wishes with photos and product links, sort them by priority, track what you have received, and share selected categories through a public link.
